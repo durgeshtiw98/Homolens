@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: healthchain-research-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-api.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /ready
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: HEALTHCHAIN_MODEL_BUNDLE
+        value: /etc/secrets/healthchain-models.b64
+      - key: HEALTHCHAIN_API_TOKEN
+        sync: false

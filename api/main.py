@@ -4,13 +4,15 @@ import json
 import math
 import os
 from pathlib import Path
+import secrets
 from typing import Literal
 
 import lightgbm as lgb
 import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
+from api.model_bundle import load_bundle
 
 MODEL_DIR = Path(os.environ.get('HEALTHCHAIN_MODEL_DIR', Path(__file__).resolve().parent.parent / 'models'))
 MODEL_NAMES = ('sugar', 'iron', 'cholesterol', 'kidney')
@@ -56,6 +58,12 @@ class PredictionRequest(BaseModel):
 
 
 def load_models():
+    bundle = os.environ.get('HEALTHCHAIN_MODEL_BUNDLE')
+    if bundle:
+        try:
+            return load_bundle(Path(bundle))
+        except FileNotFoundError:
+            return {}
     models = {}
     for name in MODEL_NAMES:
         try:
@@ -71,6 +79,8 @@ def load_models():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if os.environ.get('RENDER') == 'true' and len(os.environ.get('HEALTHCHAIN_API_TOKEN', '')) < 32:
+        raise RuntimeError('Render deployment requires a HEALTHCHAIN_API_TOKEN of at least 32 characters.')
     app.state.models = load_models()
     yield
     app.state.models.clear()
@@ -78,14 +88,29 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title='HealthChain research model API', version='0.1.0', lifespan=lifespan,
               description='Synthetic data only. Not for patient care.')
 origins = [o.strip() for o in os.environ.get('HEALTHCHAIN_ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000').split(',') if o.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=['GET', 'POST'], allow_headers=['Content-Type'])
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=['GET', 'POST'], allow_headers=['Content-Type', 'Authorization'])
+
+def authorize(authorization: str | None = Header(default=None)):
+    token = os.environ.get('HEALTHCHAIN_API_TOKEN', '')
+    if token:
+        supplied = authorization[7:] if authorization and authorization.startswith('Bearer ') else ''
+        if not secrets.compare_digest(supplied.encode('utf-8'), token.encode('utf-8')):
+            raise HTTPException(status_code=401, detail='Invalid or missing API token.', headers={'WWW-Authenticate': 'Bearer'})
+    elif os.environ.get('RENDER') == 'true':
+        raise HTTPException(status_code=503, detail='API authentication is not configured.')
 
 @app.get('/health')
 def health():
     names = sorted(app.state.models)
     return {'status': 'ready' if len(names) == len(MODEL_NAMES) else 'models_missing', 'models': names}
 
-@app.post('/v1/predict')
+@app.get('/ready')
+def ready():
+    if len(app.state.models) != len(MODEL_NAMES):
+        raise HTTPException(status_code=503, detail='Model bundles are not available.')
+    return {'status': 'ready'}
+
+@app.post('/v1/predict', dependencies=[Depends(authorize)])
 def predict(request: PredictionRequest):
     if len(app.state.models) != len(MODEL_NAMES):
         raise HTTPException(status_code=503, detail='Model bundles are not available; train all four models first.')
