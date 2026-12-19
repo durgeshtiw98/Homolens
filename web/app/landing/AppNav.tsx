@@ -1,0 +1,31 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Drop } from './ui';
+
+const LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/upload', label: 'Upload' },
+  { href: '/dashboard', label: 'My results' },
+];
+
+/** The landing page's glass pill nav, for the app pages. */
+export default function AppNav() {
+  const path = usePathname();
+  return (
+    <nav className="lx-nav" aria-label="Main">
+      <Link href="/" className="lx-logo"><span className="lx-logo-mark"><Drop size={13} /></span>Hemolens</Link>
+      <div className="lx-nav-links">
+        {LINKS.map((l) => (
+          <Link key={l.href} href={l.href} aria-current={path === l.href ? 'page' : undefined} className={path === l.href ? 'is-on' : ''}>
+            {l.label}
+          </Link>
+        ))}
+      </div>
+      <div className="lx-nav-right">
+        <Link href="/upload" className="lx-btn lx-btn-light">Upload report <span aria-hidden="true">»</span></Link>
+      </div>
+    </nav>
+  );
+}

@@ -1,0 +1,192 @@
+{
+  "report_id": "rpt_demo_0001",
+  "patient_id": "pt_demo_asha",
+  "lab_name": "Demo Diagnostics (made up)",
+  "collected_on": "2026-11-02",
+  "reported_on": "2026-11-03",
+  "source": {
+    "kind": "pdf",
+    "pages": 3
+  },
+  "status": "confirmed",
+  "results": [
+    {
+      "code": "HGB",
+      "name": "Hemoglobin",
+      "panel": "Hematology",
+      "value": 11.6,
+      "unit": "g/dL",
+      "ref_low": 12.0,
+      "ref_high": 15.0,
+      "ref_text": "12.0 - 15.0",
+      "flag": "L",
+      "confidence": 0.98
+    },
+    {
+      "code": "MCV",
+      "name": "MCV",
+      "panel": "Hematology",
+      "value": 79,
+      "unit": "fL",
+      "ref_low": 83,
+      "ref_high": 101,
+      "ref_text": "83 - 101",
+      "flag": "L",
+      "confidence": 0.97
+    },
+    {
+      "code": "RDW",
+      "name": "RDW",
+      "panel": "Hematology",
+      "value": 15.1,
+      "unit": "%",
+      "ref_low": 11.6,
+      "ref_high": 14.0,
+      "ref_text": "11.6 - 14.0",
+      "flag": "H",
+      "confidence": 0.95
+    },
+    {
+      "code": "PLT",
+      "name": "Platelet count",
+      "panel": "Hematology",
+      "value": 298000,
+      "unit": "/uL",
+      "ref_low": 150000,
+      "ref_high": 410000,
+      "ref_text": "150,000 - 410,000",
+      "flag": null,
+      "confidence": 0.96
+    },
+    {
+      "code": "GLU_F",
+      "name": "Fasting glucose",
+      "panel": "Diabetes",
+      "value": 104,
+      "unit": "mg/dL",
+      "ref_low": 70,
+      "ref_high": 100,
+      "ref_text": "70 - 100",
+      "flag": "H",
+      "confidence": 0.99
+    },
+    {
+      "code": "TG",
+      "name": "Triglycerides",
+      "panel": "Lipid profile",
+      "value": 171,
+      "unit": "mg/dL",
+      "ref_low": null,
+      "ref_high": 150,
+      "ref_text": "below 150",
+      "flag": "H",
+      "confidence": 0.98
+    },
+    {
+      "code": "HDL",
+      "name": "HDL cholesterol",
+      "panel": "Lipid profile",
+      "value": 41,
+      "unit": "mg/dL",
+      "ref_low": 40,
+      "ref_high": null,
+      "ref_text": "above 40",
+      "flag": null,
+      "confidence": 0.98
+    },
+    {
+      "code": "ALT",
+      "name": "SGPT (ALT)",
+      "panel": "Liver function",
+      "value": 38,
+      "unit": "U/L",
+      "ref_low": 5,
+      "ref_high": 45,
+      "ref_text": "5 - 45",
+      "flag": null,
+      "confidence": 0.97
+    },
+    {
+      "code": "CREA",
+      "name": "Creatinine",
+      "panel": "Kidney function",
+      "value": 0.8,
+      "unit": "mg/dL",
+      "ref_low": 0.6,
+      "ref_high": 1.1,
+      "ref_text": "0.6 - 1.1",
+      "flag": null,
+      "confidence": 0.99
+    },
+    {
+      "code": "TSH",
+      "name": "TSH",
+      "panel": "Thyroid",
+      "value": 3.1,
+      "unit": "uIU/mL",
+      "ref_low": 0.35,
+      "ref_high": 4.94,
+      "ref_text": "0.35 - 4.94",
+      "flag": null,
+      "confidence": 0.96
+    },
+    {
+      "code": "VITD",
+      "name": "Vitamin D (25-OH)",
+      "panel": "Vitamins",
+      "value": 22.4,
+      "unit": "ng/mL",
+      "ref_low": 30,
+      "ref_high": 100,
+      "ref_text": "30 - 100",
+      "flag": "L",
+      "confidence": 0.94
+    }
+  ],
+  "suggestions": [
+    {
+      "model": "sugar",
+      "test": "HbA1c",
+      "band": "medium",
+      "score": 0.41,
+      "reasons": [
+        "Fasting glucose 104",
+        "Triglycerides 171",
+        "Age 38"
+      ]
+    },
+    {
+      "model": "iron",
+      "test": "Iron studies (ferritin)",
+      "band": "high",
+      "score": 0.72,
+      "reasons": [
+        "MCV 79",
+        "RDW 15.1",
+        "Hemoglobin 11.6"
+      ]
+    },
+    {
+      "model": "cholesterol",
+      "test": "Lipid panel",
+      "band": null,
+      "score": null,
+      "reasons": [],
+      "skipped": "lipid values already on this report"
+    },
+    {
+      "model": "kidney",
+      "test": "Urine albumin-to-creatinine ratio",
+      "band": "low",
+      "score": 0.06,
+      "reasons": [
+        "eGFR above 90",
+        "Fasting glucose 104"
+      ]
+    }
+  ],
+  "demo_patient": {
+    "age": 38,
+    "sex": "female"
+  }
+}

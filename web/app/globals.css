@@ -1,0 +1,23 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+body{margin:0}
+a{color:#15132B}a:hover{color:#5B3FE0}
+button{font-family:inherit}
+html{scroll-behavior:smooth}
+
+@keyframes flipA{from{transform:rotateX(-88deg);filter:brightness(.5)}to{transform:rotateX(0);filter:brightness(1)}}
+@keyframes flipB{from{transform:rotateX(-88deg);filter:brightness(.5)}to{transform:rotateX(0);filter:brightness(1)}}
+@keyframes rise{from{transform:rotateX(56deg) rotateZ(-34deg) translateZ(-140px)}to{transform:rotateX(56deg) rotateZ(-34deg) translateZ(0)}}
+
+/* Landing hero tile */
+.stage{animation:rise 1.1s cubic-bezier(.2,.8,.2,1) both}
+@media (max-width:620px){.stage{scale:.72}.scene{height:520px !important}}
+
+/* Upload drop zone */
+.drop:focus-within{outline:3px solid #5B3FE0;outline-offset:4px}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .stage{animation:none}
+  .reduce-motion *{animation:none !important}
+}

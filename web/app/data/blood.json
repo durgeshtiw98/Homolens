@@ -1,0 +1,75 @@
+{
+  "patient": {
+    "name": "Asha Sharma",
+    "initials": "AS",
+    "chronologicalAge": 32,
+    "illustrativeBiologicalAge": 29
+  },
+  "reportDate": "November 02, 2026",
+  "markers": [
+    {
+      "name": "Leukocytes",
+      "value": 6190,
+      "unit": "/mm³",
+      "referenceRange": "4,000–11,000 /mm³",
+      "status": "in range"
+    },
+    {
+      "name": "Platelets",
+      "value": 258000,
+      "unit": "/mm³",
+      "referenceRange": "150,000–450,000 /mm³",
+      "status": "in range"
+    },
+    {
+      "name": "Hemoglobin",
+      "value": 11.6,
+      "unit": "g/dL",
+      "referenceRange": "12.0–15.0 g/dL",
+      "status": "low"
+    }
+  ],
+  "differential": [
+    {
+      "name": "Neutrophils",
+      "value": 58,
+      "color": "#dd7b40"
+    },
+    {
+      "name": "Lymphocytes",
+      "value": 32,
+      "color": "#f0a974"
+    },
+    {
+      "name": "Monocytes",
+      "value": 6,
+      "color": "#dfbd64"
+    },
+    {
+      "name": "Eosinophils",
+      "value": 3,
+      "color": "#8ba77c"
+    },
+    {
+      "name": "Basophils",
+      "value": 1,
+      "color": "#ad96bb"
+    }
+  ],
+  "modelDemo": {
+    "sex": "female",
+    "features": {
+      "hemoglobin": 11.6,
+      "mcv": 79,
+      "rdw": 15.1,
+      "platelets": 258,
+      "wbc": 6.19,
+      "glucose_fasting": 104,
+      "triglycerides": 171,
+      "hdl": 41,
+      "alt": 38,
+      "creatinine": 0.8
+    },
+    "recent_tests": []
+  }
+}

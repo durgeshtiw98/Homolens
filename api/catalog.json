@@ -1,0 +1,1019 @@
+{
+  "version": 1,
+  "tests": [
+    {
+      "code": "HGB",
+      "name": "Hemoglobin",
+      "aliases": [
+        "Hb",
+        "Haemoglobin"
+      ],
+      "canonical_unit": "g/dL",
+      "conversions": [
+        {
+          "units": [
+            "g/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "g/L"
+          ],
+          "factor": 0.1
+        }
+      ]
+    },
+    {
+      "code": "RBC",
+      "name": "Red blood cell count",
+      "aliases": [
+        "RBC",
+        "RBC count",
+        "Erythrocytes"
+      ],
+      "canonical_unit": "million/uL",
+      "conversions": [
+        {
+          "units": [
+            "million/uL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "10^12/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "HCT",
+      "name": "Hematocrit",
+      "aliases": [
+        "PCV",
+        "Packed cell volume",
+        "Haematocrit"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "L/L"
+          ],
+          "factor": 100
+        }
+      ]
+    },
+    {
+      "code": "MCV",
+      "name": "Mean corpuscular volume",
+      "aliases": [
+        "MCV"
+      ],
+      "canonical_unit": "fL",
+      "conversions": [
+        {
+          "units": [
+            "fL"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "MCH",
+      "name": "Mean corpuscular hemoglobin",
+      "aliases": [
+        "MCH"
+      ],
+      "canonical_unit": "pg",
+      "conversions": [
+        {
+          "units": [
+            "pg"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "MCHC",
+      "name": "Mean corpuscular hemoglobin concentration",
+      "aliases": [
+        "MCHC"
+      ],
+      "canonical_unit": "g/dL",
+      "conversions": [
+        {
+          "units": [
+            "g/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "g/L"
+          ],
+          "factor": 0.1
+        }
+      ]
+    },
+    {
+      "code": "RDW",
+      "name": "Red cell distribution width",
+      "aliases": [
+        "RDW",
+        "RDW-CV"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "PLT",
+      "name": "Platelet count",
+      "aliases": [
+        "Platelets",
+        "PLT"
+      ],
+      "canonical_unit": "/uL",
+      "conversions": [
+        {
+          "units": [
+            "/uL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "10^3/uL"
+          ],
+          "factor": 1000
+        },
+        {
+          "units": [
+            "10^9/L"
+          ],
+          "factor": 1000
+        }
+      ]
+    },
+    {
+      "code": "WBC",
+      "name": "White blood cell count",
+      "aliases": [
+        "WBC",
+        "Total leukocyte count",
+        "TLC",
+        "Total leucocyte count"
+      ],
+      "canonical_unit": "/uL",
+      "conversions": [
+        {
+          "units": [
+            "/uL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "10^3/uL"
+          ],
+          "factor": 1000
+        },
+        {
+          "units": [
+            "10^9/L"
+          ],
+          "factor": 1000
+        }
+      ]
+    },
+    {
+      "code": "NEUT",
+      "name": "Neutrophils",
+      "aliases": [
+        "Neutrophil percentage"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "LYMPH",
+      "name": "Lymphocytes",
+      "aliases": [
+        "Lymphocyte percentage"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "MONO",
+      "name": "Monocytes",
+      "aliases": [
+        "Monocyte percentage"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "EOS",
+      "name": "Eosinophils",
+      "aliases": [
+        "Eosinophil percentage"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "BASO",
+      "name": "Basophils",
+      "aliases": [
+        "Basophil percentage"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "GLU_F",
+      "name": "Fasting glucose",
+      "aliases": [
+        "FBS",
+        "Fasting blood sugar",
+        "Fasting plasma glucose",
+        "Blood sugar fasting"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 18.0182
+        }
+      ]
+    },
+    {
+      "code": "GLU_R",
+      "name": "Random glucose",
+      "aliases": [
+        "RBS",
+        "Random blood sugar",
+        "Random plasma glucose",
+        "Blood sugar random"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 18.0182
+        }
+      ]
+    },
+    {
+      "code": "HBA1C",
+      "name": "Glycated hemoglobin",
+      "aliases": [
+        "HbA1c",
+        "Glycosylated hemoglobin"
+      ],
+      "canonical_unit": "%",
+      "conversions": [
+        {
+          "units": [
+            "%"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/mol"
+          ],
+          "factor": 0.09149967975112087,
+          "offset": 2.15
+        }
+      ]
+    },
+    {
+      "code": "CHOL",
+      "name": "Total cholesterol",
+      "aliases": [
+        "Cholesterol total",
+        "Serum cholesterol"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 38.67
+        }
+      ]
+    },
+    {
+      "code": "HDL",
+      "name": "HDL cholesterol",
+      "aliases": [
+        "HDL",
+        "HDL-C",
+        "High density lipoprotein"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 38.67
+        }
+      ]
+    },
+    {
+      "code": "LDL",
+      "name": "LDL cholesterol",
+      "aliases": [
+        "LDL",
+        "LDL-C",
+        "Low density lipoprotein"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 38.67
+        }
+      ]
+    },
+    {
+      "code": "TG",
+      "name": "Triglycerides",
+      "aliases": [
+        "Triglyceride",
+        "TG",
+        "Serum triglycerides"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 88.57
+        }
+      ]
+    },
+    {
+      "code": "VLDL",
+      "name": "VLDL cholesterol",
+      "aliases": [
+        "VLDL",
+        "VLDL-C"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 38.67
+        }
+      ]
+    },
+    {
+      "code": "ALT",
+      "name": "Alanine aminotransferase",
+      "aliases": [
+        "ALT",
+        "SGPT",
+        "SGPT (ALT)"
+      ],
+      "canonical_unit": "U/L",
+      "conversions": [
+        {
+          "units": [
+            "U/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "AST",
+      "name": "Aspartate aminotransferase",
+      "aliases": [
+        "AST",
+        "SGOT",
+        "SGOT (AST)"
+      ],
+      "canonical_unit": "U/L",
+      "conversions": [
+        {
+          "units": [
+            "U/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "ALP",
+      "name": "Alkaline phosphatase",
+      "aliases": [
+        "ALP",
+        "Serum alkaline phosphatase"
+      ],
+      "canonical_unit": "U/L",
+      "conversions": [
+        {
+          "units": [
+            "U/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "GGT",
+      "name": "Gamma glutamyl transferase",
+      "aliases": [
+        "GGT",
+        "GGTP"
+      ],
+      "canonical_unit": "U/L",
+      "conversions": [
+        {
+          "units": [
+            "U/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "BILI_T",
+      "name": "Total bilirubin",
+      "aliases": [
+        "Bilirubin total"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "umol/L"
+          ],
+          "factor": 0.05846585594013096
+        }
+      ]
+    },
+    {
+      "code": "BILI_D",
+      "name": "Direct bilirubin",
+      "aliases": [
+        "Bilirubin direct",
+        "Conjugated bilirubin"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "umol/L"
+          ],
+          "factor": 0.05846585594013096
+        }
+      ]
+    },
+    {
+      "code": "ALB",
+      "name": "Serum albumin",
+      "aliases": [
+        "Albumin"
+      ],
+      "canonical_unit": "g/dL",
+      "conversions": [
+        {
+          "units": [
+            "g/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "g/L"
+          ],
+          "factor": 0.1
+        }
+      ]
+    },
+    {
+      "code": "PROT",
+      "name": "Total protein",
+      "aliases": [
+        "Protein total",
+        "Serum total protein"
+      ],
+      "canonical_unit": "g/dL",
+      "conversions": [
+        {
+          "units": [
+            "g/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "g/L"
+          ],
+          "factor": 0.1
+        }
+      ]
+    },
+    {
+      "code": "CREA",
+      "name": "Creatinine",
+      "aliases": [
+        "Serum creatinine"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "umol/L"
+          ],
+          "factor": 0.011312217194570135
+        }
+      ]
+    },
+    {
+      "code": "UREA",
+      "name": "Urea",
+      "aliases": [
+        "Blood urea",
+        "Serum urea"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 6.006
+        }
+      ]
+    },
+    {
+      "code": "BUN",
+      "name": "Blood urea nitrogen",
+      "aliases": [
+        "BUN"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 2.801
+        }
+      ]
+    },
+    {
+      "code": "URIC",
+      "name": "Uric acid",
+      "aliases": [
+        "Serum uric acid"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "umol/L"
+          ],
+          "factor": 0.016812373907195696
+        }
+      ]
+    },
+    {
+      "code": "EGFR",
+      "name": "Estimated glomerular filtration rate",
+      "aliases": [
+        "eGFR"
+      ],
+      "canonical_unit": "mL/min/1.73 m2",
+      "conversions": [
+        {
+          "units": [
+            "mL/min/1.73 m2"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "UACR",
+      "name": "Urine albumin to creatinine ratio",
+      "aliases": [
+        "UACR",
+        "Urine ACR",
+        "Albumin creatinine ratio"
+      ],
+      "canonical_unit": "mg/g",
+      "conversions": [
+        {
+          "units": [
+            "mg/g"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mg/mmol"
+          ],
+          "factor": 8.84
+        }
+      ]
+    },
+    {
+      "code": "FERR",
+      "name": "Ferritin",
+      "aliases": [
+        "Serum ferritin"
+      ],
+      "canonical_unit": "ng/mL",
+      "conversions": [
+        {
+          "units": [
+            "ng/mL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "ug/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "IRON",
+      "name": "Serum iron",
+      "aliases": [
+        "Iron"
+      ],
+      "canonical_unit": "ug/dL",
+      "conversions": [
+        {
+          "units": [
+            "ug/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "umol/L"
+          ],
+          "factor": 5.585
+        }
+      ]
+    },
+    {
+      "code": "TIBC",
+      "name": "Total iron binding capacity",
+      "aliases": [
+        "TIBC"
+      ],
+      "canonical_unit": "ug/dL",
+      "conversions": [
+        {
+          "units": [
+            "ug/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "umol/L"
+          ],
+          "factor": 5.585
+        }
+      ]
+    },
+    {
+      "code": "TSH",
+      "name": "Thyroid stimulating hormone",
+      "aliases": [
+        "TSH",
+        "Thyrotropin"
+      ],
+      "canonical_unit": "uIU/mL",
+      "conversions": [
+        {
+          "units": [
+            "uIU/mL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mIU/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "T3",
+      "name": "Total triiodothyronine",
+      "aliases": [
+        "T3",
+        "Total T3"
+      ],
+      "canonical_unit": "ng/dL",
+      "conversions": [
+        {
+          "units": [
+            "ng/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "nmol/L"
+          ],
+          "factor": 65.1
+        }
+      ]
+    },
+    {
+      "code": "T4",
+      "name": "Total thyroxine",
+      "aliases": [
+        "T4",
+        "Total T4"
+      ],
+      "canonical_unit": "ug/dL",
+      "conversions": [
+        {
+          "units": [
+            "ug/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "nmol/L"
+          ],
+          "factor": 0.07770007770007771
+        }
+      ]
+    },
+    {
+      "code": "VITD",
+      "name": "Vitamin D 25 hydroxy",
+      "aliases": [
+        "Vitamin D",
+        "25 OH Vitamin D",
+        "Vitamin D (25-OH)"
+      ],
+      "canonical_unit": "ng/mL",
+      "conversions": [
+        {
+          "units": [
+            "ng/mL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "nmol/L"
+          ],
+          "factor": 0.4
+        }
+      ]
+    },
+    {
+      "code": "B12",
+      "name": "Vitamin B12",
+      "aliases": [
+        "B12",
+        "Cobalamin"
+      ],
+      "canonical_unit": "pg/mL",
+      "conversions": [
+        {
+          "units": [
+            "pg/mL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "pmol/L"
+          ],
+          "factor": 1.3553808620222283
+        }
+      ]
+    },
+    {
+      "code": "CALC",
+      "name": "Calcium",
+      "aliases": [
+        "Serum calcium",
+        "Total calcium"
+      ],
+      "canonical_unit": "mg/dL",
+      "conversions": [
+        {
+          "units": [
+            "mg/dL"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 4.008
+        }
+      ]
+    },
+    {
+      "code": "SODIUM",
+      "name": "Sodium",
+      "aliases": [
+        "Serum sodium",
+        "Na"
+      ],
+      "canonical_unit": "mmol/L",
+      "conversions": [
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mEq/L"
+          ],
+          "factor": 1
+        }
+      ]
+    },
+    {
+      "code": "POTASSIUM",
+      "name": "Potassium",
+      "aliases": [
+        "Serum potassium",
+        "K"
+      ],
+      "canonical_unit": "mmol/L",
+      "conversions": [
+        {
+          "units": [
+            "mmol/L"
+          ],
+          "factor": 1
+        },
+        {
+          "units": [
+            "mEq/L"
+          ],
+          "factor": 1
+        }
+      ]
+    }
+  ]
+}
