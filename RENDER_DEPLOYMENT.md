@@ -1,6 +1,6 @@
 # Deploy the research API to Render
 
-This configuration is for a **research demo using synthetic data**, not clinical use. The API is not a complete production security or privacy solution. Do not submit real patient information. The frontend's uploaded-report model button is deliberately restricted to a local API and is not connected to this hosted service.
+This configuration is for a **research demo using synthetic data**, not clinical use. The API and frontend proxy are not a complete production security or privacy solution. Do not submit real patient information.
 
 ## What runs where
 
@@ -20,7 +20,7 @@ This configuration is for a **research demo using synthetic data**, not clinical
 2. When prompted, enter the token as `HEALTHCHAIN_API_TOKEN`. Render supplies `PORT`; the service listens on `0.0.0.0`.
 3. In the service's **Environment → Secret Files**, create a file named `healthchain-models.b64` and paste in the full contents of the locally generated `.local/healthchain-models.b64`. Apply changes and deploy. Render mounts it at `/etc/secrets/healthchain-models.b64`.
 4. The first deployment may fail its readiness check until the secret file has been added and the service redeployed. `/ready` returns 200 only once all four models load; `/health` shows which models are available.
-5. Use the resulting HTTPS service URL. Calls to `POST /v1/predict` need `Authorization: Bearer <your-token>`. Keep the token out of frontend JavaScript and Git. The existing loopback-only frontend model action remains local until a user-authenticated integration is designed.
+5. On Vercel, set `HEALTHCHAIN_API_URL` to the Render HTTPS URL and set `HEALTHCHAIN_API_TOKEN` to the same token used on Render. These must be server-side environment variables, without a `NEXT_PUBLIC_` prefix. Redeploy the frontend. The Next.js proxy sends the bearer token to Render without including it in browser JavaScript. The proxy is publicly callable and has no per-user authentication or rate limiting, so it is suitable only for a restricted synthetic-data demo.
 
 Set `HEALTHCHAIN_ALLOWED_ORIGINS` only to trusted frontend origins if browser access is later implemented. CORS is not authentication. A shared API token is sufficient only for a restricted demonstration; production requires proper per-user authentication, authorization, privacy protections, clinical validation, and regulatory assessment.
 
