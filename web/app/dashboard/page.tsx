@@ -54,6 +54,8 @@ export default function ResultsPage() {
   const [deleting, setDeleting] = useState(false);
   const closeModels = useCallback(() => setShowModels(false), []);
 
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('report'); if (id) setRid(id); }, []);
+
   const report: StoredReport | null = useMemo(() => {
     if (!reports?.length) return null;
     return reports.find((r) => r.id === rid) ?? reports[reports.length - 1];
