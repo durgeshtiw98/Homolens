@@ -2,6 +2,11 @@
 // Saved reports live only in this browser's localStorage.
 import { useEffect, useState } from 'react';
 import type { Result } from './parse';
+import { clearReportFiles, deleteReportFile } from './files';
+
+export type ResearchContribution = { feature: string; value: number; log_odds_contribution: number };
+export type ResearchPrediction = { model: string; test: string; status: 'research_prediction' | 'skipped' | 'insufficient_data'; probability?: number; reason?: string; feature_contributions?: ResearchContribution[] };
+export type ResearchOutput = { disclaimers: string[]; results: ResearchPrediction[] };
 
 export type StoredReport = {
   id: string;
@@ -9,6 +14,7 @@ export type StoredReport = {
   date: string; // YYYY-MM-DD, report collection date
   savedAt: string;
   results: Result[];
+  analysis?: { output: ResearchOutput; savedAt: string };
 };
 
 const KEY = 'hemolens.reports.v1';
@@ -29,17 +35,30 @@ function write(list: StoredReport[]) {
   window.dispatchEvent(new Event(EVT));
 }
 
-export function saveReport(r: Omit<StoredReport, 'id' | 'savedAt'>): StoredReport {
-  const full: StoredReport = { ...r, id: Math.random().toString(36).slice(2, 10), savedAt: new Date().toISOString() };
+export function saveReport(r: Omit<StoredReport, 'id' | 'savedAt'>, id = crypto.randomUUID()): StoredReport {
+  const full: StoredReport = { ...r, id, savedAt: new Date().toISOString() };
   write([...loadReports(), full]);
   return full;
 }
 
-export function deleteReport(id: string) {
+export async function deleteReport(id: string) {
+  await deleteReportFile(id);
   write(loadReports().filter((r) => r.id !== id));
 }
 
-export function clearReports() {
+export function saveReportAnalysis(id: string, output: ResearchOutput) {
+  const reports = loadReports();
+  if (!reports.some(report => report.id === id)) throw new Error('Report not found.');
+  write(reports.map(report => report.id === id ? { ...report, analysis: { output, savedAt: new Date().toISOString() } } : report));
+}
+
+export function clearReportAnalysis(id: string) {
+  const reports = loadReports();
+  write(reports.map(report => { if (report.id !== id) return report; const { analysis: _analysis, ...rest } = report; return rest; }));
+}
+
+export async function clearReports() {
+  await clearReportFiles();
   write([]);
 }
 

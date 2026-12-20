@@ -24,6 +24,7 @@ export default function AppNav() {
         ))}
       </div>
       <div className="lx-nav-right">
+        <Link href="/xray" className="lx-xray-nav" aria-current={path === '/xray' ? 'page' : undefined}>X-ray analysis</Link>
         <Link href="/upload" className="lx-btn lx-btn-light">Upload report <span aria-hidden="true">»</span></Link>
       </div>
     </nav>

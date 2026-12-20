@@ -12,6 +12,7 @@ import { extractText } from '../lib/report/extract';
 import { BY_CODE, manualResult, parseReport, withStatus, type Result } from '../lib/report/parse';
 import { META } from '../lib/report/meta';
 import { saveReport } from '../lib/report/store';
+import { saveReportFile, deleteReportFile } from '../lib/report/files';
 
 type Phase = 'idle' | 'working' | 'review';
 const STEPS = ['Read file', 'Find markers', 'Check ranges'];
@@ -28,6 +29,8 @@ export default function UploadPage() {
   const [stage, setStage] = useState('');
   const [pct, setPct] = useState(0);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [rows, setRows] = useState<Result[]>([]);
   const [date, setDate] = useState(today());
@@ -116,11 +119,20 @@ export default function UploadPage() {
     setAddVal('');
   }
 
-  function save() {
+  async function save() {
     const clean = rows.filter((r) => isFinite(r.value));
-    if (!clean.length || rows.some((r) => !r.sure || (r.low !== null && r.high !== null && r.low > r.high)) || invalidValues.size || !date || date > today()) return;
-    saveReport({ fileName: file?.name ?? 'Entered by hand', date, results: clean });
-    router.push('/dashboard');
+    if (saving || !clean.length || rows.some((r) => !r.sure || (r.low !== null && r.high !== null && r.low > r.high)) || invalidValues.size || !date || date > today()) return;
+    const id = crypto.randomUUID(); let fileSaved = false;
+    setSaving(true); setSaveError('');
+    try {
+      if (file) { await saveReportFile(id, file); fileSaved = true; }
+      saveReport({ fileName: file?.name ?? 'Entered by hand', date, results: clean }, id);
+      router.push('/dashboard');
+    } catch {
+      if (fileSaved) { try { await deleteReportFile(id); } catch { /* The browser may have disabled storage. */ } }
+      setSaveError('Could not save the report in this browser. Check available storage and try again.');
+      setSaving(false);
+    }
   }
 
   function reset() {
@@ -129,6 +141,7 @@ export default function UploadPage() {
     setFile(null);
     setPct(0);
     setError('');
+    setSaveError('');
     setWarnings([]);
     setInvalidValues(new Set());
   }
@@ -196,13 +209,14 @@ export default function UploadPage() {
           {phase === 'review' && (
             <section className="lx-review" aria-label="Check the values">
               {warnings.map((warning) => <div className="lx-err" role="alert" key={warning}>{warning}</div>)}
+              {saveError && <div className="lx-err" role="alert">{saveError}</div>}
               <div className="lx-review-head">
                 <div>
                   <span className="lx-eyebrow">Check before saving</span>
                   <h2>{rows.length ? `We found ${rows.length} marker${rows.length === 1 ? '' : 's'}.` : 'We could not find any results.'}</h2>
                   <p>
                     {rows.length
-                      ? 'Compare each value with your paper report and fix anything that looks wrong. Values are shown in standard units, so some may differ from how your lab printed them.'
+                      ? 'Compare each value with your report and fix anything that looks wrong. The original file and confirmed values will be saved in this browser until removed.'
                       : 'The file may be a scan with low contrast, or use names we do not know yet. You can add values by hand below.'}
                   </p>
                 </div>
@@ -211,9 +225,9 @@ export default function UploadPage() {
                     Report date{!dateFound && ' (not found, please check)'}
                     <input className="lx-input" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
                   </label>
-                  <button className="lx-btn lx-btn-ghost" onClick={reset}>Start over</button>
-                  <button className="lx-btn lx-btn-primary" onClick={save} disabled={!canSave} style={{ opacity: canSave ? 1 : 0.4 }}>
-                    Save and see results <span className="lx-btn-ic"><Arrow size={14} /></span>
+                  <button className="lx-btn lx-btn-ghost" onClick={reset} disabled={saving}>Start over</button>
+                  <button className="lx-btn lx-btn-primary" onClick={() => void save()} disabled={!canSave || saving} style={{ opacity: canSave && !saving ? 1 : 0.4 }}>
+                    {saving ? 'Saving…' : 'Save and see results'} <span className="lx-btn-ic"><Arrow size={14} /></span>
                   </button>
                 </div>
               </div>

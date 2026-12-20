@@ -130,7 +130,7 @@ export default function Landing() {
               </div>
               <div>
                 <h4>Try it</h4>
-                <ul><li><Link href="/upload">Upload report</Link></li><li><Link href="/dashboard">My results</Link></li><li><Link href="/classic">Classic page</Link></li></ul>
+                <ul><li><Link href="/upload">Upload report</Link></li><li><Link href="/dashboard">My results</Link></li><li><Link href="/xray">X-ray analysis</Link></li><li><Link href="/classic">Classic page</Link></li></ul>
               </div>
               <div>
                 <h4>Learn</h4>

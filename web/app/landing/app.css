@@ -1,5 +1,8 @@
 /* Upload + results pages. Uses the landing tokens from landing.css (.lx root). */
 .lx-nav-links a.is-on{color:var(--text)}
+.lx-xray-nav{color:var(--muted);font-size:13px;white-space:nowrap}
+.lx-xray-nav:hover,.lx-xray-nav[aria-current=page]{color:var(--text)}
+@media(max-width:400px){.lx-xray-nav{font-size:11px}.lx-nav-right{gap:8px}}
 .lx-app{min-height:100vh;position:relative;overflow-x:clip}
 .lx-app-bg{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(900px 420px at 50% -8%,rgba(255,77,94,.16),transparent 70%),radial-gradient(circle at 1px 1px,rgba(255,255,255,.05) 1px,transparent 1.4px) 0 0/22px 22px}
 .lx-app main{position:relative;z-index:1;padding:128px 0 80px}

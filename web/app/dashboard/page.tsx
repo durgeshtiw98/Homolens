@@ -8,11 +8,13 @@ import AppNav from '../landing/AppNav';
 import { gsap, SplitText, useGSAP, MOTION } from '../landing/gsap';
 import { Arrow, Drop } from '../landing/ui';
 import TrendChart from '../components/TrendChart';
+import ReportLine from '../components/ReportLine';
 import ReportModelPanel from '../components/ReportModelPanel';
 import { markerHistory } from '../lib/report/trend';
 import { META, CATEGORIES, type Category } from '../lib/report/meta';
 import type { Result } from '../lib/report/parse';
 import { clearReports, deleteReport, fmtDate, fmtValue, useReports, type StoredReport } from '../lib/report/store';
+import { loadReportFile } from '../lib/report/files';
 
 type Filter = 'all' | 'outside' | Category;
 
@@ -47,12 +49,25 @@ export default function ResultsPage() {
   const [sel, setSel] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showModels, setShowModels] = useState(false);
+  const [originalFile, setOriginalFile] = useState<{ id: string; url: string } | null>(null);
+  const [storageError, setStorageError] = useState('');
+  const [deleting, setDeleting] = useState(false);
   const closeModels = useCallback(() => setShowModels(false), []);
 
   const report: StoredReport | null = useMemo(() => {
     if (!reports?.length) return null;
     return reports.find((r) => r.id === rid) ?? reports[reports.length - 1];
   }, [reports, rid]);
+  const originalUrl = report && originalFile?.id === report.id ? originalFile.url : '';
+
+  useEffect(() => {
+    let cancelled = false; let url = '';
+    setOriginalFile(null); setStorageError('');
+    if (report) void loadReportFile(report.id).then(file => {
+      if (!cancelled && file) { url = URL.createObjectURL(file); setOriginalFile({ id: report.id, url }); }
+    }).catch(() => { if (!cancelled) setStorageError('Could not access the original file in this browser.'); });
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
+  }, [report?.id]);
 
   const prev = useMemo(() => {
     if (!reports || !report) return null;
@@ -151,12 +166,22 @@ export default function ResultsPage() {
     }
   }
 
-  function remove() {
+  async function remove() {
     if (!report) return;
     if (confirm(`Delete the report from ${fmtDate(report.date)} from this browser? This cannot be undone.`)) {
-      deleteReport(report.id);
-      setRid(null);
+      setDeleting(true); setStorageError('');
+      try { await deleteReport(report.id); setRid(null); }
+      catch { setStorageError('Could not delete the saved report. Please try again.'); }
+      finally { setDeleting(false); }
     }
+  }
+
+  async function removeAll() {
+    if (!confirm('Delete every saved report and its original file from this browser? This cannot be undone.')) return;
+    setDeleting(true); setStorageError('');
+    try { await clearReports(); setRid(null); }
+    catch { setStorageError('Could not delete the saved reports. Please try again.'); }
+    finally { setDeleting(false); }
   }
 
   if (reports === null) return <div className="lx lx-app"><div className="lx-app-bg" /></div>;
@@ -183,9 +208,11 @@ export default function ResultsPage() {
                   <h1 className="lx-app-h1">{fmtDate(report.date)}<br /><span className="lx-dim">{outCount ? `${outCount} to talk about.` : 'No results outside range.'}</span></h1>
                   <div className="lx-res-sub">
                     <span>{report.fileName}</span>
-                    <button className="lx-linkbtn danger" onClick={remove}>Delete this report</button>
-                    {reports.length > 1 && <button className="lx-linkbtn danger" onClick={() => confirm('Delete every saved report from this browser? This cannot be undone.') && clearReports()}>Delete all</button>}
+                    {originalUrl && <a className="lx-linkbtn" href={originalUrl} download={report.fileName}>Download original</a>}
+                    <button className="lx-linkbtn danger" onClick={() => void remove()} disabled={deleting}>Delete this report</button>
+                    {reports.length > 1 && <button className="lx-linkbtn danger" onClick={() => void removeAll()} disabled={deleting}>Delete all</button>}
                   </div>
+                  {storageError && <div className="lx-err" role="alert">{storageError}</div>}
                 </div>
                 <div className="lx-report-actions"><button className="lx-btn lx-btn-ghost" onClick={() => setShowModels(true)}>Run research models <span className="lx-btn-ic"><Arrow size={14}/></span></button><Link href="/upload" className="lx-btn lx-btn-primary">Add another report <span className="lx-btn-ic"><Arrow size={14} /></span></Link></div>
               </div>
@@ -213,7 +240,8 @@ export default function ResultsPage() {
 
               <div className="lx-chart-selector"><div><span className="lx-eyebrow">YOUR REPORT VALUES</span><h2>Choose a marker to see its chart</h2><p>All {sorted.length} markers in this report are listed here and in the results table below.</p></div><label>Marker <select className="lx-input" value={active.code} onChange={(event) => setSel(event.target.value)} aria-label="Choose a marker to see its chart">{sorted.map((item) => <option key={item.code} value={item.code}>{item.name} · {fmtValue(item.value, item.unit, dec(item))} {item.unit}</option>)}</select></label></div>
               <div className="lx-chart-marker-strip" role="group" aria-label="Choose a result to chart">{sorted.map((item) => <button key={item.code} className={item.code === active.code ? 'is-active' : ''} aria-pressed={item.code === active.code} onClick={() => setSel(item.code)}><span>{item.name}</span><strong>{fmtValue(item.value, item.unit, dec(item))} <small>{item.unit}</small></strong></button>)}</div>
-              <TrendChart name={active.name} unit={active.unit} decimals={dec(active)} points={history} onSelect={setRid} />
+              {history.length < 2 && <ReportLine key={report.id} results={sorted} active={active.code} onSelect={setSel} />}
+              {history.length >= 2 && <TrendChart key={history.length} name={active.name} unit={active.unit} decimals={dec(active)} points={history} onSelect={setRid} />}
 
               <div className="lx-res-grid">
                 <div className="lx-card lx-res-list">

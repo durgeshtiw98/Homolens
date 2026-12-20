@@ -8,7 +8,12 @@ export async function POST(request: Request) {
   const headers = { 'Cache-Control': 'no-store' };
   const respond = (message: string, status: number) => Response.json({ message }, { status, headers });
   const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin) return respond('Request origin is not allowed.', 403);
+  const requestUrl = new URL(request.url);
+  const forwardedProtocol = request.headers.get('x-forwarded-proto')?.split(',')[0].trim();
+  const protocol = forwardedProtocol === 'https' || forwardedProtocol === 'http' ? `${forwardedProtocol}:` : requestUrl.protocol;
+  const host = request.headers.get('host');
+  const publicOrigin = host ? `${protocol}//${host}` : requestUrl.origin;
+  if (origin && origin !== publicOrigin) return respond('Request origin is not allowed.', 403);
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) return respond('Expected JSON input.', 415);
   const length = Number(request.headers.get('content-length') || 0);
   if (!Number.isFinite(length) || length > MAX_BODY_BYTES) return respond('Request is too large.', 413);
