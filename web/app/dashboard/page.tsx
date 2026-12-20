@@ -9,29 +9,20 @@ import { gsap, SplitText, useGSAP, MOTION } from '../landing/gsap';
 import { Arrow, Drop } from '../landing/ui';
 import TrendChart from '../components/TrendChart';
 import ReportLine from '../components/ReportLine';
+import MarkerCards from '../components/MarkerCards';
+import ResearchResultCard from '../components/ResearchResultCard';
 import ReportModelPanel from '../components/ReportModelPanel';
+import VoiceSummary from "../components/VoiceSummary";
+import { buildSummary } from "../lib/report/summary";
+import { useProfile } from "../lib/report/profile";
 import { markerHistory } from '../lib/report/trend';
-import { META, CATEGORIES, type Category } from '../lib/report/meta';
+import { META, CATEGORIES } from '../lib/report/meta';
 import type { Result } from '../lib/report/parse';
 import { clearReports, deleteReport, fmtDate, fmtValue, useReports, type StoredReport } from '../lib/report/store';
 import { loadReportFile } from '../lib/report/files';
 
-type Filter = 'all' | 'outside' | Category;
-
 const outside = (r: Result) => r.status === 'low' || r.status === 'high';
 const dec = (r: Result) => META[r.code]?.dec ?? 1;
-const statusLabel = (r: Result) => (r.status === 'in' ? 'In range' : r.status === 'low' ? 'Below range' : r.status === 'high' ? 'Above range' : 'No range');
-
-/** Where a value sits on a track that shows the range with some room either side (0..100). */
-function scale(r: Result) {
-  const lo = r.low ?? (r.high !== null ? 0 : r.value * 0.5);
-  const hi = r.high ?? (r.low !== null ? r.low * 2 : r.value * 1.5);
-  const span = Math.max(hi - lo, Math.abs(hi) * 0.01, 1e-6);
-  const min = Math.min(lo - span * 0.35, r.value - span * 0.1);
-  const max = Math.max(hi + span * 0.35, r.value + span * 0.1);
-  const at = (v: number) => ((v - min) / (max - min)) * 100;
-  return { at, band: r.low !== null || r.high !== null ? [at(r.low ?? min), at(r.high ?? max)] : null, min, max };
-}
 
 function questions(r: Result): string[] {
   if (!outside(r)) return [];
@@ -45,16 +36,16 @@ export default function ResultsPage() {
   const reports = useReports();
   const root = useRef<HTMLDivElement>(null);
   const [rid, setRid] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>('all');
   const [sel, setSel] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [showModels, setShowModels] = useState(false);
+  const [analysisUnavailable, setAnalysisUnavailable] = useState(false);
   const [originalFile, setOriginalFile] = useState<{ id: string; url: string } | null>(null);
   const [storageError, setStorageError] = useState('');
   const [deleting, setDeleting] = useState(false);
   const closeModels = useCallback(() => setShowModels(false), []);
 
-  useEffect(() => { const id = new URLSearchParams(window.location.search).get('report'); if (id) setRid(id); }, []);
+  useEffect(() => { const params = new URLSearchParams(window.location.search); const id = params.get('report'); if (id) setRid(id); setAnalysisUnavailable(params.get('analysis') === 'unavailable'); }, []);
 
   const report: StoredReport | null = useMemo(() => {
     if (!reports?.length) return null;
@@ -83,12 +74,7 @@ export default function ResultsPage() {
     return [...report.results].sort((a, b) => order(a) - order(b) || CATEGORIES.indexOf(META[a.code]?.cat) - CATEGORIES.indexOf(META[b.code]?.cat));
   }, [report]);
 
-  const cats = useMemo(() => CATEGORIES.filter((c) => sorted.some((r) => META[r.code]?.cat === c)), [sorted]);
-  const shown = sorted.filter((r) => (filter === 'all' ? true : filter === 'outside' ? outside(r) : META[r.code]?.cat === filter));
-  const active = sorted.find((r) => r.code === sel) ?? sorted.find((r) => r.code === 'HGB') ?? sorted[0] ?? null;
-
-  useEffect(() => { setFilter('all'); }, [report?.id]);
-
+  const active = sorted.find((r) => r.code === sel) ?? (sorted.find(outside) ?? sorted.find((r) => r.code === 'HGB') ?? sorted[0]) ?? null;
   const outCount = sorted.filter(outside).length;
   const inCount = sorted.filter((r) => r.status === 'in').length;
   const changed = prev
@@ -97,9 +83,9 @@ export default function ResultsPage() {
         return p && p.status !== r.status;
       }).length
     : null;
-  const allQs = sorted.flatMap((r) => questions(r).slice(0, 1));
-
-  // Confirmed values only, in comparable canonical units, from the most recent reports.
+  const [profile] = useProfile();
+  const summary = useMemo(() => (report && reports ? buildSummary(report, reports, profile) : null), [report, reports, profile]);
+  const allQs = summary?.questions ?? [];
   const history = useMemo(() => reports && active ? markerHistory(reports, active) : [], [reports, active]);
 
   // page entrance
@@ -114,51 +100,36 @@ export default function ResultsPage() {
         const split = SplitText.create('.lx-app-h1', { type: 'lines', mask: 'lines' });
         gsap.timeline({ defaults: { ease: 'expo.out' } })
           .from('.lx-nav', { yPercent: -150, autoAlpha: 0, duration: 1 })
-          .from(split.lines, { yPercent: 110, stagger: 0.1, duration: 1.1 }, 0.1)
-          .from('.lx-res-sub, .lx-res-reports', { y: 16, autoAlpha: 0, stagger: 0.08, duration: 0.8 }, 0.3)
-          .from('.lx-rkpi', { y: 40, autoAlpha: 0, stagger: 0.08, duration: 1 }, 0.35)
-          .from('.lx-res-list, .lx-detail', { y: 50, autoAlpha: 0, stagger: 0.1, duration: 1.1 }, 0.5);
-        gsap.utils.toArray<HTMLElement>('.lx-rkpi b').forEach((el) => {
+          .from(split.lines, { yPercent: 110, stagger: 0.12, duration: 1.2 }, 0.1)
+          .from('.db-summary > *', { y: 18, autoAlpha: 0, stagger: 0.06, duration: 0.8 }, 0.35)
+          .from('.db-bar > *', { y: 14, autoAlpha: 0, stagger: 0.05, duration: 0.7 }, 0.5);
+        gsap.utils.toArray<HTMLElement>('.db-count').forEach((el) => {
           const end = Number(el.dataset.v);
           if (!isFinite(end)) return;
           const o = { v: 0 };
           gsap.to(o, { v: end, duration: 1.4, delay: 0.5, ease: 'power3.out', onUpdate: () => { el.textContent = String(Math.round(o.v)); } });
         });
+        gsap.utils.toArray<HTMLElement>('.db-reveal').forEach((el) => {
+          gsap.from(el, { y: 60, autoAlpha: 0, duration: 1.1, ease: 'expo.out', scrollTrigger: { trigger: el, start: 'top 88%' } });
+        });
         return () => split.revert();
       });
       return () => mm.revert();
     },
-    { scope: root, dependencies: [!!report] },
+    { scope: root, dependencies: [!!report, report?.id] },
   );
 
-  // list rows + range dots whenever the visible list changes
+  // about panel swap
   useGSAP(
     () => {
-      if (!report) return;
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduce) return;
-      gsap.from('.lx-mrow', { x: -16, autoAlpha: 0, stagger: 0.025, duration: 0.5, ease: 'power3.out', clearProps: 'transform,opacity,visibility' });
-      gsap.utils.toArray<HTMLElement>('.lx-mrow .lx-track-dot').forEach((d) => {
-        gsap.from(d, { left: '0%', duration: 1, ease: 'expo.out', delay: 0.2 });
-      });
+      if (!active || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      gsap.from('.db-about > *', { y: 12, autoAlpha: 0, stagger: 0.06, duration: 0.5, ease: 'power3.out' });
     },
-    { scope: root, dependencies: [report?.id, filter] },
-  );
-
-  // detail panel swap
-  useGSAP(
-    () => {
-      if (!active) return;
-      const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduce) return;
-      gsap.from('.lx-detail-anim', { y: 12, autoAlpha: 0, stagger: 0.05, duration: 0.5, ease: 'power3.out' });
-      gsap.from('.lx-detail .lx-track-dot', { left: '0%', duration: 1.1, ease: 'expo.out' });
-    },
-    { scope: root, dependencies: [active?.code, report?.id] },
+    { scope: root, dependencies: [active?.code] },
   );
 
   async function copyQs() {
-    const text = sorted.flatMap(questions).map((q) => `• ${q}`).join('\n');
+    const text = allQs.map((q) => `• ${q}`).join('\n');
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -188,8 +159,11 @@ export default function ResultsPage() {
 
   if (reports === null) return <div className="lx lx-app"><div className="lx-app-bg" /></div>;
 
+  const m = active ? META[active.code] : undefined;
+  const activeQs = active ? questions(active) : [];
+
   return (
-    <div ref={root} className="lx lx-app">
+    <div ref={root} className="lx lx-app db">
       <div className="lx-app-bg" aria-hidden="true" />
       <AppNav />
       <main>
@@ -204,88 +178,102 @@ export default function ResultsPage() {
             </div>
           ) : (
             <>
-              <div className="lx-res-head">
-                <div>
-                  <span className="lx-eyebrow">My results</span>
-                  <h1 className="lx-app-h1">{fmtDate(report.date)}<br /><span className="lx-dim">{outCount ? `${outCount} to talk about.` : 'No results outside range.'}</span></h1>
-                  <div className="lx-res-sub">
-                    <span>{report.fileName}</span>
-                    {originalUrl && <a className="lx-linkbtn" href={originalUrl} download={report.fileName}>Download original</a>}
-                    <button className="lx-linkbtn danger" onClick={() => void remove()} disabled={deleting}>Delete this report</button>
-                    {reports.length > 1 && <button className="lx-linkbtn danger" onClick={() => void removeAll()} disabled={deleting}>Delete all</button>}
-                  </div>
-                  {storageError && <div className="lx-err" role="alert">{storageError}</div>}
+              {/* 1 — headline */}
+              <section className="db-hero">
+                <span className="lx-eyebrow">My results · {fmtDate(report.date)}</span>
+                <h1 className="lx-app-h1 db-h1">
+                  {outCount ? `${outCount} ${outCount === 1 ? 'result' : 'results'} to talk about.` : 'Everything in range.'}
+                  <br /><span className="lx-dim">{inCount} of {sorted.length} markers look normal.</span>
+                </h1>
+                <div className="db-summary">
+                  <span><b className="db-count" data-v={sorted.length}>{sorted.length}</b> markers read</span>
+                  <span className="db-dot" />
+                  <span className={outCount ? 'db-hot' : ''}><b className="db-count" data-v={outCount}>{outCount}</b> outside range</span>
+                  <span className="db-dot" />
+                  <span>{changed === null ? 'First report' : <><b className="db-count" data-v={changed}>{changed}</b> changed since {fmtDate(prev!.date)}</>}</span>
                 </div>
-                <div className="lx-report-actions"><button className="lx-btn lx-btn-ghost" onClick={() => setShowModels(true)}>Run research models <span className="lx-btn-ic"><Arrow size={14}/></span></button><Link href="/upload" className="lx-btn lx-btn-primary">Add another report <span className="lx-btn-ic"><Arrow size={14} /></span></Link></div>
+                <div className="db-bar">
+                  {reports.length > 1 && (
+                    <div className="db-reports" role="tablist" aria-label="Saved reports">
+                      {reports.map((r) => (
+                        <button key={r.id} role="tab" aria-selected={r.id === report.id} className="lx-pill" aria-pressed={r.id === report.id} onClick={() => setRid(r.id)}>{fmtDate(r.date)}</button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="db-actions">
+                    <details className="db-more">
+                      <summary className="lx-btn lx-btn-ghost">More</summary>
+                      <div className="db-menu">
+                        <span className="db-menu-file">{report.fileName}</span>
+                        {originalUrl && <a href={originalUrl} download={report.fileName}>Download original</a>}
+                        <button onClick={() => setShowModels(true)}>Run research models</button>
+                        <button className="danger" onClick={() => void remove()} disabled={deleting}>Delete this report</button>
+                        {reports.length > 1 && <button className="danger" onClick={() => void removeAll()} disabled={deleting}>Delete all reports</button>}
+                      </div>
+                    </details>
+                    <Link href="/upload" className="lx-btn lx-btn-primary">Add report <span className="lx-btn-ic"><Arrow size={14} /></span></Link>
+                  </div>
+                </div>
+                {storageError && <div className="lx-err" role="alert">{storageError}</div>}
+                {analysisUnavailable && !report.analysis && <div className="lx-err lx-auto-model-message" role="status">Your report was saved, but the research models are unavailable right now. <button type="button" className="lx-linkbtn" onClick={() => { setAnalysisUnavailable(false); setShowModels(true); }}>Try again</button></div>}
+              </section>
+
+              {/* voice assistant */}
+              <div className="db-reveal"><VoiceSummary report={report} reports={reports} onSelect={setSel} /></div>
+
+              {/* 2 — pick a marker (the only picker) */}
+              <div className="db-reveal">
+                <MarkerCards results={sorted} reports={reports} report={report} active={active.code} onSelect={setSel} />
               </div>
 
-              {reports.length > 1 && (
-                <div className="lx-res-reports" role="tablist" aria-label="Saved reports">
-                  {reports.map((r) => (
-                    <button key={r.id} role="tab" aria-selected={r.id === report.id} className="lx-pill" aria-pressed={r.id === report.id} onClick={() => setRid(r.id)}>
-                      {fmtDate(r.date)}
-                    </button>
-                  ))}
+              {/* 3 — the selected marker */}
+              <div className="db-reveal">
+                {history.length < 2
+                  ? <ReportLine key={report.id} results={sorted} active={active.code} onSelect={setSel} />
+                  : <TrendChart key={history.length} name={active.name} unit={active.unit} decimals={dec(active)} points={history} onSelect={setRid} />}
+              </div>
+
+              <section className="db-about" aria-live="polite">
+                <div>
+                  <span className="lx-eyebrow">About {active.name}</span>
+                  <p>{m?.about ?? 'No description available for this marker.'}</p>
+                  <small>{active.rangeSource === 'report' ? 'Range printed on your report.' : active.rangeSource === 'typical' ? 'Your report did not print a range, so a typical adult range is used. Your lab’s range may differ.' : 'No range available for this marker.'}</small>
                 </div>
+                {activeQs.length > 0 && (
+                  <div>
+                    <span className="lx-eyebrow">Ask your doctor</span>
+                    <ul className="lx-qs">{activeQs.map((q) => <li key={q}>{q}</li>)}</ul>
+                  </div>
+                )}
+              </section>
+
+              {/* full results table */}
+              <ResultsTable rows={sorted} prev={prev} active={active.code} onSelect={setSel} />
+
+              {/* 4 — appointment questions */}
+              {allQs.length > 0 && (
+                <section className="db-qs db-reveal">
+                  <header>
+                    <div>
+                      <span className="lx-eyebrow">For your appointment</span>
+                      <h2>Questions to bring.</h2>
+                    </div>
+                    <button className="lx-btn lx-btn-ghost" onClick={copyQs}>{copied ? 'Copied' : 'Copy questions'}</button>
+                  </header>
+                  <ol>{allQs.map((q) => <li key={q}>{q}</li>)}</ol>
+                </section>
               )}
 
-              <div className="lx-res-kpis">
-                <div className="lx-rkpi"><span>Markers read</span><b data-v={sorted.length}>{sorted.length}</b><small>from this report</small></div>
-                <div className="lx-rkpi"><span>In range</span><b data-v={inCount}>{inCount}</b><small>inside the range shown</small></div>
-                <div className={`lx-rkpi${outCount ? ' hot' : ''}`}><span>Outside range</span><b data-v={outCount}>{outCount}</b><small>worth asking about</small></div>
-                <div className="lx-rkpi">
-                  <span>Since last report</span>
-                  {changed === null ? <b style={{ fontSize: 26 }}>First report</b> : <b data-v={changed}>{changed}</b>}
-                  <small>{changed === null ? 'add another to see changes' : `changed status since ${fmtDate(prev!.date)}`}</small>
-                </div>
-              </div>
-
-              <div className="lx-chart-selector"><div><span className="lx-eyebrow">YOUR REPORT VALUES</span><h2>Choose a marker to see its chart</h2><p>All {sorted.length} markers in this report are listed here and in the results table below.</p></div><label>Marker <select className="lx-input" value={active.code} onChange={(event) => setSel(event.target.value)} aria-label="Choose a marker to see its chart">{sorted.map((item) => <option key={item.code} value={item.code}>{item.name} · {fmtValue(item.value, item.unit, dec(item))} {item.unit}</option>)}</select></label></div>
-              <div className="lx-chart-marker-strip" role="group" aria-label="Choose a result to chart">{sorted.map((item) => <button key={item.code} className={item.code === active.code ? 'is-active' : ''} aria-pressed={item.code === active.code} onClick={() => setSel(item.code)}><span>{item.name}</span><strong>{fmtValue(item.value, item.unit, dec(item))} <small>{item.unit}</small></strong></button>)}</div>
-              {history.length < 2 && <ReportLine key={report.id} results={sorted} active={active.code} onSelect={setSel} />}
-              {history.length >= 2 && <TrendChart key={history.length} name={active.name} unit={active.unit} decimals={dec(active)} points={history} onSelect={setRid} />}
-
-              <div className="lx-res-grid">
-                <div className="lx-card lx-res-list">
-                  <div className="lx-res-filters">
-                    <button className="lx-pill" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All {sorted.length}</button>
-                    {outCount > 0 && <button className="lx-pill" aria-pressed={filter === 'outside'} onClick={() => setFilter('outside')}>Outside range {outCount}</button>}
-                    {cats.length > 1 && cats.map((c) => <button key={c} className="lx-pill" aria-pressed={filter === c} onClick={() => setFilter(c)}>{c}</button>)}
-                  </div>
-                  {shown.length === 0 && <div className="lx-empty-row">Nothing in this group.</div>}
-                  {shown.map((r) => {
-                    const sc = scale(r);
-                    return (
-                      <button key={r.code} className={`lx-mrow${r.code === active.code ? ' is-on' : ''}`} onClick={() => setSel(r.code)} aria-pressed={r.code === active.code}>
-                        <span><b>{r.name}</b><small>{META[r.code]?.cat}</small></span>
-                        <span className="lx-mrow-val">{fmtValue(r.value, r.unit, dec(r))}<small>{r.unit}</small></span>
-                        <span className="lx-track" aria-hidden="true">
-                          {sc.band && <span className="lx-track-band" style={{ left: `${sc.band[0]}%`, width: `${sc.band[1] - sc.band[0]}%` }} />}
-                          <span className={`lx-track-dot ${r.status}`} style={{ left: `${sc.at(r.value)}%` }} />
-                        </span>
-                        <span className={`lx-chip ${r.status}`}>{statusLabel(r)}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <Detail r={active} />
-              </div>
-
-              <div className="lx-card lx-qs-card">
-                <header>
-                  <div>
-                    <span className="lx-eyebrow">For your appointment</span>
-                    <h3>{allQs.length ? 'Questions to bring' : 'Nothing outside the range'}</h3>
-                  </div>
-                  {allQs.length > 0 && <button className="lx-btn lx-btn-ghost" style={{ height: 38 }} onClick={copyQs}>{copied ? 'Copied' : 'Copy questions'}</button>}
-                </header>
-                {allQs.length ? (
-                  <ul className="lx-qs">{allQs.map((q) => <li key={q}>{q}</li>)}</ul>
-                ) : (
-                  <p style={{ color: 'var(--muted)', margin: 0, fontSize: 14 }}>No values are marked outside the available ranges. Some results may not have a reference range; discuss your report with your doctor.</p>
-                )}
-              </div>
+              {/* 5 — research, tucked away */}
+              {report.analysis && (
+                <details className="db-research db-reveal">
+                  <summary><span className="lx-eyebrow">Research only</span><b>Research model analysis</b><i>Show</i></summary>
+                  <p>Research demonstration only. These models are unvalidated for patient care; scores are not diagnoses and may be unreliable on incomplete reports.</p>
+                  <div className="lx-model-results">{report.analysis.output.results.map(item => <ResearchResultCard key={item.model} item={item} />)}</div>
+                  <div className="lx-model-disclaimer"><strong>About these outputs</strong><ul>{report.analysis.output.disclaimers.map(text => <li key={text}>{text}</li>)}<li>Feature contributions describe model output, not medical causes.</li></ul></div>
+                  <button type="button" className="lx-linkbtn" onClick={() => setShowModels(true)}>View or rerun analysis</button>
+                </details>
+              )}
             </>
           )}
 
@@ -300,41 +288,42 @@ export default function ResultsPage() {
   );
 }
 
-function Detail({ r }: { r: Result }) {
-  const sc = scale(r);
-  const m = META[r.code];
-  const qs = questions(r);
-
+function ResultsTable({ rows, prev, active, onSelect }: { rows: Result[]; prev: StoredReport | null; active: string; onSelect: (code: string) => void }) {
+  const label = (r: Result) => (r.status === 'in' ? 'In range' : r.status === 'low' ? 'Below range' : r.status === 'high' ? 'Above range' : 'No range');
+  const range = (r: Result) => {
+    const d = dec(r);
+    if (r.low !== null && r.high !== null) return `${fmtValue(r.low, r.unit, d)} – ${fmtValue(r.high, r.unit, d)}`;
+    if (r.high !== null) return `below ${fmtValue(r.high, r.unit, d)}`;
+    if (r.low !== null) return `above ${fmtValue(r.low, r.unit, d)}`;
+    return '—';
+  };
   return (
-    <aside className="lx-card lx-detail" aria-live="polite">
-      <div className="lx-detail-top lx-detail-anim">
-        <span>{m?.cat}</span>
-        <span className={`lx-chip ${r.status}`}>{statusLabel(r)}</span>
+    <section className="db-table db-reveal" aria-labelledby="db-table-title">
+      <div className="db-table-head">
+        <div><span className="lx-eyebrow">All results</span><h2 id="db-table-title">Every marker on this report.</h2></div>
+        <p>Tap a row to see its chart.</p>
       </div>
-      <h2 className="lx-detail-anim">{r.name}</h2>
-      <div className="lx-detail-val lx-detail-anim">{fmtValue(r.value, r.unit, m?.dec ?? 1)}<small>{r.unit}</small></div>
-      <div className="lx-track" aria-hidden="true">
-        {sc.band && <span className="lx-track-band" style={{ left: `${sc.band[0]}%`, width: `${sc.band[1] - sc.band[0]}%` }} />}
-        <span className={`lx-track-dot ${r.status}`} style={{ left: `${sc.at(r.value)}%` }} />
+      <div className="db-table-scroll">
+        <table>
+          <thead><tr><th>Marker</th><th>Your result</th><th>Range</th><th>Status</th>{prev && <th>Since {fmtDate(prev.date)}</th>}</tr></thead>
+          <tbody>
+            {rows.map((r) => {
+              const p = prev?.results.find((x) => x.code === r.code && x.unit === r.unit && x.sure);
+              const diff = p ? r.value - p.value : null;
+              return (
+                <tr key={r.code} className={r.code === active ? 'is-on' : ''} onClick={() => onSelect(r.code)} tabIndex={0}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(r.code); } }} aria-selected={r.code === active}>
+                  <td><b>{r.name}</b><small>{META[r.code]?.cat}</small></td>
+                  <td className="num">{fmtValue(r.value, r.unit, dec(r))} <small>{r.unit}</small></td>
+                  <td className="num dim">{range(r)}</td>
+                  <td><span className={`lx-chip ${r.status}`}>{label(r)}</span></td>
+                  {prev && <td className={`num ${diff === null ? 'dim' : diff > 0 ? 'up' : diff < 0 ? 'down' : 'dim'}`}>{diff === null ? '—' : diff === 0 ? 'No change' : `${diff > 0 ? '▲ +' : '▼ −'}${fmtValue(Math.abs(diff), r.unit, dec(r))}`}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
-      <div className="lx-detail-scale">
-        <span>{r.low !== null ? `Low ${fmtValue(r.low, r.unit, m?.dec ?? 1)}` : ''}</span>
-        <span>{r.high !== null ? `High ${fmtValue(r.high, r.unit, m?.dec ?? 1)}` : ''}</span>
-      </div>
-      <p className="lx-detail-src lx-detail-anim">
-        {r.rangeSource === 'report' ? 'Range printed on your report.' : r.rangeSource === 'typical' ? 'Your report did not print a range, so a typical adult range is shown. Your lab’s range may differ.' : 'No range available for this marker.'}
-      </p>
-      {m && <p className="lx-detail-about lx-detail-anim">{m.about}</p>}
-
-      <div className="lx-detail-h lx-detail-anim">Across your reports</div>
-      <p className="lx-detail-note lx-detail-anim">See the chart above for confirmed results from your saved reports.</p>
-
-      {qs.length > 0 && (
-        <>
-          <div className="lx-detail-h">Ask your doctor</div>
-          <ul className="lx-qs">{qs.map((q) => <li key={q}>{q}</li>)}</ul>
-        </>
-      )}
-    </aside>
+    </section>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import '../landing/landing.css';
 import '../landing/app.css';
 import AppNav from '../landing/AppNav';
@@ -11,11 +11,21 @@ import { Arrow, Drop } from '../landing/ui';
 import { extractText } from '../lib/report/extract';
 import { BY_CODE, manualResult, parseReport, withStatus, type Result } from '../lib/report/parse';
 import { META } from '../lib/report/meta';
-import { saveReport } from '../lib/report/store';
+import { saveReport, saveReportAnalysis } from '../lib/report/store';
+import { modelInputs } from '../lib/report/model-input';
+import { runAutomaticAnalysis } from '../lib/report/auto-analysis';
+import { saveProfile } from "../lib/report/profile";
+import Pulse from '../components/Pulse';
 import { saveReportFile, deleteReportFile } from '../lib/report/files';
 
 type Phase = 'idle' | 'working' | 'review';
 const STEPS = ['Read file', 'Find markers', 'Check ranges'];
+const TIPS = [
+  'Everything runs in your browser. Your report is not uploaded to read it.',
+  'Clear, straight photos and text PDFs read fastest.',
+  'You can fix any value on the next screen if it was read wrong.',
+  'Add more reports later to see how each marker changes over time.',
+];
 const today = () => new Date().toISOString().slice(0, 10);
 const kind = (f: File) => (/\.pdf$/i.test(f.name) ? 'PDF' : /\.(csv|tsv|txt)$/i.test(f.name) ? 'TXT' : 'IMG');
 const CODES = Object.keys(BY_CODE).sort((a, b) => (META[a]?.short ?? a).localeCompare(META[b]?.short ?? b));
@@ -28,6 +38,7 @@ export default function UploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [stage, setStage] = useState('');
   const [pct, setPct] = useState(0);
+  const [tip, setTip] = useState(0);
   const [error, setError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -38,6 +49,11 @@ export default function UploadPage() {
   const [addCode, setAddCode] = useState('HGB');
   const [addVal, setAddVal] = useState('');
   const [invalidValues, setInvalidValues] = useState<Set<string>>(new Set());
+  const [autoModel, setAutoModel] = useState(false);
+  const [modelAge, setModelAge] = useState('');
+  const [modelSex, setModelSex] = useState('');
+  const [modelPregnant, setModelPregnant] = useState('unknown');
+  const [modelStage, setModelStage] = useState('');
 
   useGSAP(
     () => {
@@ -121,18 +137,34 @@ export default function UploadPage() {
 
   async function save() {
     const clean = rows.filter((r) => isFinite(r.value));
-    if (saving || !clean.length || rows.some((r) => !r.sure || (r.low !== null && r.high !== null && r.low > r.high)) || invalidValues.size || !date || date > today()) return;
+    const inputs = modelInputs(clean);
+    const age = Number(modelAge);
+    const validModel = Number.isInteger(age) && age >= 18 && age <= 80 && ['female', 'male'].includes(modelSex) && Object.keys(inputs.features).length > 0;
+    if (saving || !clean.length || rows.some((r) => !r.sure || (r.low !== null && r.high !== null && r.low > r.high)) || invalidValues.size || !date || date > today() || (autoModel && !validModel)) return;
     const id = crypto.randomUUID(); let fileSaved = false;
     setSaving(true); setSaveError('');
     try {
       if (file) { await saveReportFile(id, file); fileSaved = true; }
       saveReport({ fileName: file?.name ?? 'Entered by hand', date, results: clean }, id);
-      router.push('/dashboard');
+      if (Number.isInteger(age) && age > 0 && age <= 120 && (modelSex === "female" || modelSex === "male")) saveProfile({ age, sex: modelSex });
     } catch {
       if (fileSaved) { try { await deleteReportFile(id); } catch { /* The browser may have disabled storage. */ } }
       setSaveError('Could not save the report in this browser. Check available storage and try again.');
       setSaving(false);
+      return;
     }
+    if (!autoModel) { router.push(`/dashboard?report=${encodeURIComponent(id)}`); return; }
+    setModelStage('Connecting to the model server and running the research analysis…');
+    const controller = new AbortController();
+    const slow = window.setTimeout(() => setModelStage('The model server may be starting. Please keep this page open.'), 4000);
+    const deadline = window.setTimeout(() => controller.abort(), 55000);
+    let analysisUnavailable = false;
+    try {
+      const output = await runAutomaticAnalysis(clean, age, modelSex, modelPregnant, controller.signal);
+      saveReportAnalysis(id, output);
+    } catch { analysisUnavailable = true; }
+    finally { window.clearTimeout(slow); window.clearTimeout(deadline); }
+    router.push(`/dashboard?report=${encodeURIComponent(id)}${analysisUnavailable ? '&analysis=unavailable' : ''}`);
   }
 
   function reset() {
@@ -144,10 +176,19 @@ export default function UploadPage() {
     setSaveError('');
     setWarnings([]);
     setInvalidValues(new Set());
+    setAutoModel(false); setModelAge(''); setModelSex(''); setModelPregnant('unknown'); setModelStage('');
   }
 
+  useEffect(() => {
+    if (phase !== 'working') return;
+    setTip(0);
+    const t = window.setInterval(() => setTip((i) => (i + 1) % TIPS.length), 3800);
+    return () => window.clearInterval(t);
+  }, [phase]);
   const done = (k: number) => (k === 0 ? pct >= 80 : k === 1 ? pct >= 92 : pct >= 100);
   const canSave = rows.length > 0 && rows.every((r) => r.sure && (r.low === null || r.high === null || r.low <= r.high)) && !invalidValues.size && !!date && date <= today();
+  const modelFeatureCount = Object.keys(modelInputs(rows).features).length;
+  const validModelInputs = Number.isInteger(Number(modelAge)) && Number(modelAge) >= 18 && Number(modelAge) <= 80 && ['female', 'male'].includes(modelSex) && modelFeatureCount > 0;
 
   return (
     <div ref={root} className="lx lx-app">
@@ -176,12 +217,24 @@ export default function UploadPage() {
                   <i>{kind(file)}</i>
                   <span>{file.name}<small>{(file.size / 1024).toFixed(0)} KB</small></span>
                 </div>
-                <div>
-                  <div className="lx-proc-num">{pct}<small>%</small></div>
-                  <div className="lx-proc-line"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
-                  <div className="lx-proc-stage">{stage}…</div>
-                  <div className="lx-proc-steps">{STEPS.map((s, k) => <span key={s} className={done(k) ? 'on' : ''}>{s}</span>)}</div>
+                <div className="lx-proc-body">
+                  <div className="lx-proc-doc" aria-hidden="true">
+                    {Array.from({ length: 11 }, (_, k) => <span key={k} className={pct >= 30 + k * 6 ? 'hit' : ''} style={{ width: `${55 + ((k * 37) % 40)}%` }}><b /></span>)}
+                    <em className="lx-proc-scan" />
+                  </div>
+                  <div className="lx-proc-info">
+                    <div className="lx-proc-num">{pct}<small>%</small></div>
+                    <Pulse progress={pct / 100} className="lx-proc-pulse" />
+                    <div className="lx-proc-stage" key={stage}>{stage}…</div>
+                    <ol className="lx-proc-steps">
+                      {STEPS.map((s, k) => {
+                        const state = done(k) ? 'on' : (k === 0 || done(k - 1)) ? 'now' : '';
+                        return <li key={s} className={state}><i aria-hidden="true" />{s}</li>;
+                      })}
+                    </ol>
+                  </div>
                 </div>
+                <p className="lx-proc-tip" key={tip}>{TIPS[tip]}</p>
               </div>
             ) : (
               <label
@@ -226,13 +279,22 @@ export default function UploadPage() {
                     <input className="lx-input" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
                   </label>
                   <button className="lx-btn lx-btn-ghost" onClick={reset} disabled={saving}>Start over</button>
-                  <button className="lx-btn lx-btn-primary" onClick={() => void save()} disabled={!canSave || saving} style={{ opacity: canSave && !saving ? 1 : 0.4 }}>
-                    {saving ? 'Saving…' : 'Save and see results'} <span className="lx-btn-ic"><Arrow size={14} /></span>
+                  <button className="lx-btn lx-btn-primary" onClick={() => void save()} disabled={!canSave || (autoModel && !validModelInputs) || saving} style={{ opacity: canSave && (!autoModel || validModelInputs) && !saving ? 1 : 0.4 }}>
+                    {saving ? (autoModel ? 'Saving and analyzing…' : 'Saving…') : 'Save and see results'} <span className="lx-btn-ic"><Arrow size={14} /></span>
                   </button>
                 </div>
               </div>
 
               {!canSave && rows.length > 0 && <p className="lx-warn" role="status">Before saving, check unconfirmed units, numeric fields, reference ranges and the report date.</p>}
+
+              <section className="lx-card lx-auto-model" aria-labelledby="auto-model-title">
+                <span className="lx-eyebrow">RESEARCH ONLY</span><h3 id="auto-model-title">Run the available models after saving</h3>
+                <p>Optional research demo for synthetic data only. These models are unvalidated for patient care, may be unreliable on incomplete reports, and have not been validated in Indian populations.</p>
+                <label className="lx-auto-model-consent"><input type="checkbox" checked={autoModel} disabled={saving} onChange={e => setAutoModel(e.target.checked)} /> <span>Run research models automatically after I confirm this report.</span></label>
+                <p>When selected, {modelFeatureCount} supported report values, age, sex input and pregnancy status are sent to the hosted frontend and model server. The PDF and name are not sent. Results are saved in this browser.</p>
+                {autoModel && <><div className="lx-model-fields"><label>Age in years<input className="lx-input" type="number" min="18" max="80" step="1" value={modelAge} disabled={saving} onChange={e => setModelAge(e.target.value)} /><small>Enter 80 if older.</small></label><label>Sex used for model<select className="lx-input" value={modelSex} disabled={saving} onChange={e => setModelSex(e.target.value)}><option value="">Choose</option><option value="female">Female</option><option value="male">Male</option></select><small>Matches the NHANES training variable.</small></label><label>Known pregnancy<select className="lx-input" value={modelPregnant} disabled={saving} onChange={e => setModelPregnant(e.target.value)}><option value="unknown">Unknown / prefer not to say</option><option value="no">No</option><option value="yes">Yes</option></select><small>Known pregnancy is excluded from the ferritin model.</small></label></div>{!validModelInputs && <p className="lx-warn">Enter an age from 18 to 80 and select sex. At least one supported confirmed value is required.</p>}</>}
+                {modelStage && <p role="status" aria-live="polite">{modelStage}</p>}
+              </section>
 
               <div className="lx-card lx-table">
                 <div className="lx-row lx-row-head"><span>Marker</span><span>Value</span><span>Unit</span><span>Range</span><span>Status</span><span /></div>
