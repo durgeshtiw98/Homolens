@@ -18,6 +18,7 @@ import Compare from './Compare';
 import Insight from './Insight';
 import Onboarding from './Onboarding';
 import { Arrow, Drop } from './ui';
+import MobileMenu from './MobileMenu';
 
 export default function Landing() {
   const root = useRef<HTMLDivElement>(null);
@@ -90,6 +91,7 @@ export default function Landing() {
         <div className="lx-nav-right">
           <Link href="/dashboard" className="lx-nav-login">My results</Link>
           <Link href="/upload" className="lx-btn lx-btn-light">Upload report <span aria-hidden="true">»</span></Link>
+          <MobileMenu />
         </div>
       </nav>
 

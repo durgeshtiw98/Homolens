@@ -5,6 +5,8 @@ import type { ChangeEvent, DragEvent } from 'react';
 import AppNav from '../landing/AppNav';
 import { gsap, useGSAP, MOTION } from '../landing/gsap';
 import { runXray } from './gradio';
+import XrayExplainer from './XrayExplainer';
+import Pulse from '../components/Pulse';
 import { deleteXray, listXrays, saveXray } from './storage';
 import type { XrayStored } from './storage';
 import '../landing/landing.css';
@@ -15,34 +17,6 @@ const SPACE = 'https://devil66-chest-xray-pneumonia-detector.hf.space';
 const MAX_SIZE = 10 * 1024 * 1024;
 type Result = { classification: 'Normal' | 'Pneumonia'; normal: number; pneumonia: number; image: string | null };
 
-const VISUAL_GUIDE = [
-  { title: '1 · The image and model scores', items: [
-    ['Original X-ray', 'The image the model received, shown for reference.'],
-    ['Prediction', 'The two bars show the model’s scores for its two labels. They are not validated probabilities.'],
-    ['Feature activation statistics', 'A summary of the average, peak, and spread of the two activation maps.'],
-    ['Attention intensity distribution', 'Shows how often different activation values appear in each map.'],
-    ['AI interpretation guide', 'The model’s own color legend and score; its claims have not been independently verified.'],
-  ] },
-  { title: '2 · Activation maps', items: [
-    ['Normal / Pneumonia Grad-CAM', 'Separate maps of image regions influencing each label. The image may label pneumonia as “predicted” even when it is not the chosen label.'],
-    ['Anatomical region activation', 'Averages the map across the upper, middle, and lower thirds of the image; these are not segmented lung regions.'],
-    ['Differential saliency map', 'Displays the absolute difference between the two activation maps.'],
-    ['Class comparison', 'Combines the maps: red represents the pneumonia map and blue the normal map.'],
-  ] },
-  { title: '3 · Maps over the image', items: [
-    ['Normal / Pneumonia focus overlay', 'Combines the original image with each label’s activation map.'],
-    ['Attention contours', 'Draws lines at different activation levels for each map; they do not outline disease.'],
-    ['Attention gradient magnitude', 'Shows where the pneumonia activation map changes most sharply.'],
-    ['Enhanced multi-class overlay', 'Adds the two activation maps to the image using red and blue.'],
-  ] },
-  { title: '4 · Technical summaries', items: [
-    ['Activation correlation', 'Compares values in the two maps. “NaN” means the correlation could not be calculated.'],
-    ['Attention focus metrics', 'Summarizes the range and spread of each activation map.'],
-    ['Decision boundary', 'The chart shows the difference between maps; it is not the model’s actual decision boundary.'],
-    ['Uncertainty map', 'A visual calculation based on the map difference; it is not a validated measure of uncertainty.'],
-    ['Diagnostic summary', 'Repeats model outputs and activation statistics. Despite its title, it is not a diagnosis.'],
-  ] },
-];
 
 function parseResult(data: unknown): Result {
   if (!Array.isArray(data) || typeof data[0] !== 'string') throw new Error('The model returned an unexpected result.');
@@ -77,6 +51,14 @@ export default function XrayPage() {
   const [storageMessage, setStorageMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (!busy) return;
+    setElapsed(0);
+    const t0 = Date.now();
+    const t = window.setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 250);
+    return () => window.clearInterval(t);
+  }, [busy]);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState('');
 
@@ -177,7 +159,7 @@ export default function XrayPage() {
           <div className="xr-panel-heading"><div><span className="xr-step">01 / INPUT</span><h2 id="upload-title">Your X-ray</h2><p>Choose an image to get started.</p></div><span className="xr-icon" aria-hidden="true">↗</span></div>
           <input ref={picker} className="xr-file" id="xray-file" type="file" accept="image/png,image/jpeg" onChange={(e: ChangeEvent<HTMLInputElement>) => select(e.target.files?.[0])} disabled={busy} />
           <div className={`xr-drop ${dragging ? 'is-over' : ''} ${preview ? 'has-image' : ''}`} onDragOver={e => { e.preventDefault(); if (!busy) setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
-            {preview ? <><img src={preview} alt="Selected image preview" /><div className="xr-file-label"><span>{file?.name}</span><button type="button" onClick={clear} disabled={busy}>Remove</button></div></> : <><div className="xr-upload-icon" aria-hidden="true">↑</div><strong>Drop your image here</strong><span>or choose a file from your device</span><button type="button" className="xr-browse" onClick={() => picker.current?.click()} disabled={busy}>Choose image <span>↗</span></button></>}
+            {preview ? <><img src={preview} alt="Selected image preview" />{busy && <div className="xr-scanning" aria-hidden="true"><i className="xr-scan-grid" /><i className="xr-scan-beam" /><b className="tl" /><b className="tr" /><b className="bl" /><b className="br" /></div>}<div className="xr-file-label"><span>{file?.name}</span><button type="button" onClick={clear} disabled={busy}>Remove</button></div></> : <><div className="xr-upload-icon" aria-hidden="true">↑</div><strong>Drop your image here</strong><span>or choose a file from your device</span><button type="button" className="xr-browse" onClick={() => picker.current?.click()} disabled={busy}>Choose image <span>↗</span></button></>}
           </div>
           <div className="xr-file-meta"><span><i /> JPG or PNG</span><span>Up to 10 MB</span></div>
           <button className="xr-analyze" type="button" onClick={analyze} disabled={!file || busy}><span>{busy ? 'Analyzing image…' : 'Analyze X-ray'}</span><span aria-hidden="true">↗</span></button>
@@ -188,8 +170,19 @@ export default function XrayPage() {
           <div aria-live="polite">{busy && <p className="xr-progress" role="status"><span className="xr-spinner" />{slow ? 'The service may be starting. Please keep this page open.' : 'Uploading and analyzing your image…'}</p>}{error && <p className="xr-error" role="alert">{error}</p>}</div>
         </section>
         <section className="xr-panel xr-result-panel" aria-labelledby="result-title">
-          <div className="xr-panel-heading"><div><span className="xr-step">02 / RESULTS</span><h2 id="result-title">Analysis overview</h2><p>Model output and visual explanation.</p></div><span className={`xr-status ${result ? 'ready' : ''}`}><i />{result ? 'Complete' : 'Awaiting image'}</span></div>
-          {!result ? <div className="xr-empty"><h3>Your results will appear here</h3><p>Choose an image and start the analysis to see the model output.</p></div> : <div className="xr-results">
+          <div className="xr-panel-heading"><div><span className="xr-step">02 / RESULTS</span><h2 id="result-title">Analysis overview</h2><p>Model output and visual explanation.</p></div><span className={`xr-status ${result ? 'ready' : busy ? 'busy' : ''}`}><i />{result ? 'Complete' : busy ? 'Analyzing' : 'Awaiting image'}</span></div>
+          {!result && busy ? <div className="xr-working" role="status" aria-live="polite">
+            <div className="xr-working-top"><span className="xr-overline">ANALYZING</span><span className="xr-working-time">{elapsed}s</span></div>
+            <h3>{elapsed < 2 ? 'Sending your image…' : slow ? 'Waking up the model…' : 'The model is reading your X-ray…'}</h3>
+            <Pulse className="xr-working-pulse" />
+            <ol className="xr-working-steps">
+              {[['Send image', elapsed >= 2], ['Model reads the X-ray', false], ['Draw heat maps', false], ['Save in this browser', false]].map(([label, ok], k) => {
+                const now = !ok && (k === 0 || (k === 1 && elapsed >= 2));
+                return <li key={String(label)} className={ok ? 'on' : now ? 'now' : ''}><i aria-hidden="true" />{label as string}</li>;
+              })}
+            </ol>
+            <p className="xr-working-note">{slow ? 'The model server sleeps when unused and can take up to a minute to start. Keep this page open.' : 'This usually takes a few seconds.'}</p>
+          </div> : !result ? <div className="xr-empty"><h3>Your results will appear here</h3><p>Choose an image and start the analysis to see the model output.</p></div> : <div className="xr-results">
             <div className="xr-result-summary"><div><span className="xr-overline">MODEL CLASSIFICATION</span><h3>{result.classification}</h3><p>Research model output</p></div></div>
             <div className="xr-scores"><div className="xr-score-heading"><span>Model scores</span><span>Not diagnostic</span></div><div className="xr-score-row"><span>Normal</span><strong>{result.normal.toFixed(1)}%</strong></div><div className="xr-track"><i style={{ width: `${result.normal}%` }} /></div><div className="xr-score-row"><span>Pneumonia</span><strong>{result.pneumonia.toFixed(1)}%</strong></div><div className="xr-track coral"><i style={{ width: `${result.pneumonia}%` }} /></div><p>Scores are model outputs and may not reflect real-world probabilities.</p></div>
             <div className="xr-visual">
@@ -197,16 +190,13 @@ export default function XrayPage() {
               <h3>What did the model look at?</h3>
               <div className="xr-explanation"><p>The model creates a visual map of image regions that influenced its output. The map can be incomplete or misleading and does not identify disease.</p></div>
               {resultImage ? <>
-                <h4 className="xr-guide-title">How to read the visualization</h4>
-                <p className="xr-guide-intro">The image is organized in four rows. Select a row below to see what each chart shows.</p>
-                <div className="xr-guide">{VISUAL_GUIDE.map(group => <details className="xr-guide-group" key={group.title}><summary>{group.title}<span aria-hidden="true">+</span></summary><dl>{group.items.map(([name, description]) => <div key={name}><dt>{name}</dt><dd>{description}</dd></div>)}</dl></details>)}</div>
-                <p className="xr-guide-caution">Flat maps, zero values, or “NaN” may mean a visualization is uninformative. They do not establish a medical finding.</p>
-                <details className="xr-details"><summary>View detailed model visualization <span aria-hidden="true">↗</span></summary><p>This technical image contains the model’s original charts and activation maps.</p><a href={resultImage} target="_blank" rel="noopener noreferrer" className="xr-visual-image"><img src={resultImage} alt="Detailed model-generated visualization, arranged in four rows of charts" /><span>Open full image ↗</span></a></details>
+                <a className="xr-jump" href="#xe-title">See the step-by-step explanation below <span aria-hidden="true">↓</span></a>
               </> : <div className="xr-visual-missing">The model did not return a visualization for this image.</div>}
             </div>
           </div>}
         </section>
       </div>
+      {result && resultImage && <XrayExplainer image={resultImage} classification={result.classification} normal={result.normal} pneumonia={result.pneumonia} />}
       <p className="xr-disclaimer">Research use only. This model has not been independently validated for diagnosis. Discuss medical questions with a qualified clinician.</p>
     </main>
   </div>;

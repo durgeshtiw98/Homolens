@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Drop } from './ui';
+import MobileMenu from './MobileMenu';
 
 const LINKS = [
   { href: '/', label: 'Home' },
@@ -26,6 +27,7 @@ export default function AppNav() {
       <div className="lx-nav-right">
         <Link href="/xray" className="lx-xray-nav" aria-current={path === '/xray' ? 'page' : undefined}>X-ray analysis</Link>
         <Link href="/upload" className="lx-btn lx-btn-light">Upload report <span aria-hidden="true">»</span></Link>
+        <MobileMenu />
       </div>
     </nav>
   );
