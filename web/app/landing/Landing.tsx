@@ -89,6 +89,7 @@ export default function Landing() {
           <a href="#memory">History</a>
         </div>
         <div className="lx-nav-right">
+          <Link href="/overview" className="lx-nav-login">Health overview</Link>
           <Link href="/dashboard" className="lx-nav-login">My results</Link>
           <Link href="/upload" className="lx-btn lx-btn-light">Upload report <span aria-hidden="true">»</span></Link>
           <MobileMenu />
@@ -132,7 +133,7 @@ export default function Landing() {
               </div>
               <div>
                 <h4>Try it</h4>
-                <ul><li><Link href="/upload">Upload report</Link></li><li><Link href="/dashboard">My results</Link></li><li><Link href="/xray">X-ray analysis</Link></li><li><Link href="/classic">Classic page</Link></li></ul>
+                <ul><li><Link href="/upload">Upload report</Link></li><li><Link href="/dashboard">My results</Link></li><li><Link href="/overview">Health overview</Link></li><li><Link href="/xray">X-ray analysis</Link></li><li><Link href="/mri">MRI research</Link></li><li><Link href="/ct">CT research</Link></li><li><Link href="/classic">Classic page</Link></li></ul>
               </div>
               <div>
                 <h4>Learn</h4>

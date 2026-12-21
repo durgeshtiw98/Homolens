@@ -4,6 +4,8 @@ import { gsap, useGSAP } from '../landing/gsap';
 import type { StoredReport } from '../lib/report/store';
 import { answer, buildSummary } from '../lib/report/summary';
 import { useProfile } from '../lib/report/profile';
+import { BY_CODE } from '../lib/report/parse';
+import { createSpeechQueue } from '../lib/voice/speech-queue';
 
 type Props = { report: StoredReport; reports: StoredReport[]; onSelect: (code: string) => void };
 
@@ -21,6 +23,14 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
   const root = useRef<HTMLElement>(null);
   const [profile, setProfile] = useProfile();
   const summary = useMemo(() => buildSummary(report, reports, profile), [report, reports, profile]);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const aiRequest = useRef<AbortController | null>(null);
+  const [aiQuestions, setAiQuestions] = useState(false);
+  const [answerBusy, setAnswerBusy] = useState(false);
+  const answerRequest = useRef<AbortController | null>(null);
+  const visibleSentences = aiSummary ? [aiSummary] : summary.sentences;
   const [idx, setIdx] = useState(-1); // sentence being spoken
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
@@ -32,8 +42,11 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
   const token = useRef(0); // invalidates old utterance callbacks
   const bars = useRef<gsap.core.Timeline | null>(null);
   const live = useRef<SpeechSynthesisUtterance | null>(null);
-  const lastSaid = useRef('');
   const recRef = useRef<Rec | null>(null);
+  const recToken = useRef(0);
+  const recTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const listeningRef = useRef(false);
+  const speechQueue = useRef<ReturnType<typeof createSpeechQueue<SpeechSynthesisUtterance>> | null>(null);
   const [micMsg, setMicMsg] = useState('');
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceName, setVoiceName] = useState("");
@@ -41,7 +54,7 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
   useEffect(() => {
     setCanSpeak(typeof window !== 'undefined' && 'speechSynthesis' in window);
     setCanListen(!!getRec());
-    return () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); };
+    return () => { token.current++; speechQueue.current?.stop(); stopRecognition(false); };
   }, []);
 
   // Clean local English voices, best quality first. Voices load late in Chrome, so listen for changes.
@@ -67,30 +80,30 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
   }
 
   // stop when the report changes
-  useEffect(() => { stop(); setReply(null); }, [report.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { stop(); stopRecognition(); setReply(null); setAiSummary(null); setAiError(''); setAiBusy(false); setAiQuestions(false); setAnswerBusy(false); aiRequest.current?.abort(); answerRequest.current?.abort(); return () => { aiRequest.current?.abort(); answerRequest.current?.abort(); }; }, [report.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Local, natural voices only: network voices and macOS novelty voices stutter or repeat words.
   function voice() {
     return voices.find((v) => v.name === voiceName) ?? voices[0] ?? null;
   }
 
-  // Chrome can replay the previous words if speak() follows cancel() immediately, so wait a beat.
+  // Cancel both queued and active speech before starting the next utterance.
   function queue(u: SpeechSynthesisUtterance, my: number) {
-    const ss = window.speechSynthesis;
-    if (ss.speaking || ss.pending) ss.cancel();
-    window.setTimeout(() => { if (token.current === my) ss.speak(u); }, 150);
+    stopRecognition();
+    if (token.current !== my) return;
+    if (!speechQueue.current) speechQueue.current = createSpeechQueue({ cancel: () => window.speechSynthesis.cancel(), speak: utterance => window.speechSynthesis.speak(utterance) });
+    speechQueue.current.speak(u);
   }
 
   // One utterance for the rest of the summary. Chaining per sentence repeated words when Chrome fired "end" twice.
   function speakFrom(i: number) {
     if (!canSpeak) return;
     const my = ++token.current;
-    if (i >= summary.sentences.length) { setPlaying(false); setIdx(-1); return; }
-    const parts = summary.sentences.slice(i);
+    if (i >= visibleSentences.length) { setPlaying(false); setIdx(-1); return; }
+    const parts = visibleSentences.slice(i);
     const starts: number[] = []; let acc = 0;
     for (const p of parts) { starts.push(acc); acc += p.length + 1; }
     const u = new SpeechSynthesisUtterance(parts.join(" "));
-    lastSaid.current = parts.join(" ");
     const vv = voice(); if (vv) u.voice = vv;
     u.rate = rate;
     let finished = false;
@@ -111,19 +124,15 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
     speakFrom(from);
   }
 
-  // Chrome sometimes ignores a single cancel (and never cancels while paused), so resume, cancel, then check again.
   function hardStop() {
     token.current++;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const ss = window.speechSynthesis;
     try { ss.resume(); } catch { /* not paused */ }
-    ss.cancel();
-    window.setTimeout(() => { if (ss.speaking || ss.pending) ss.cancel(); }, 120);
-    window.setTimeout(() => { if (ss.speaking || ss.pending) ss.cancel(); }, 400);
+    if (speechQueue.current) speechQueue.current.stop(); else ss.cancel();
     setPlaying(false);
   }
-  function pause() { hardStop(); }
-  function stop() { hardStop(); setIdx(-1); }
+  function stop() { hardStop(); setIdx(-1); answerRequest.current?.abort(); answerRequest.current = null; setAnswerBusy(false); }
   // Trust the speaker, not only React state, when deciding whether the button should stop.
   const isSpeaking = () => playing || (typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending));
 
@@ -137,17 +146,36 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
     let finished = false;
     u.onend = u.onerror = () => { if (finished || token.current !== my) return; finished = true; setPlaying(false); };
     live.current = u;
-    lastSaid.current = text;
     queue(u, my);
   }
 
-  function ask(text: string) {
+  function reportForAi() {
+    const results = report.results.filter(r => r.sure && Number.isFinite(r.value) && Object.hasOwn(BY_CODE, r.code) && r.unit === BY_CODE[r.code].canonical_unit).map(r => ({ code: r.code, value: r.value, low: r.rangeSource === 'report' ? r.low : null, high: r.rangeSource === 'report' ? r.high : null }));
+    const models = (report.analysis?.output.results ?? []).filter(m => ['sugar', 'iron', 'cholesterol', 'kidney'].includes(m.model) && ['research_prediction', 'skipped', 'insufficient_data'].includes(m.status) && (m.status !== 'research_prediction' || (typeof m.probability === 'number' && Number.isFinite(m.probability) && m.probability >= 0 && m.probability <= 1))).map(m => ({ model: m.model, status: m.status, ...(m.status === 'research_prediction' ? { probability: m.probability } : {}) }));
+    return { results, models };
+  }
+
+  async function ask(text: string) {
     const t = text.trim();
     if (!t) return;
     const lower = t.toLowerCase();
     // voice commands
     if (/^(stop|pause|quiet|be quiet|shut up|enough|cancel|silence)\b/.test(lower)) { stop(); setMicMsg('Stopped.'); return; }
-    if (/^(read|play|start|summar|tell me about my report|repeat)/.test(lower)) { setReply(null); play(0); return; }
+    if (/^(?:(?:read|play|start|repeat)(?: (?:the |my )?summary)?|summari[sz]e(?: (?:the |my )?report)?|tell me about my report)[.!?]*$/.test(lower)) { setReply(null); play(0); return; }
+    if (aiQuestions) {
+      const reportData = reportForAi();
+      if (!reportData.results.length || t.length > 500) { setMicMsg(!reportData.results.length ? 'No confirmed, supported report values are available.' : 'Please keep your question under 500 characters.'); return; }
+      stop(); stopRecognition(); answerRequest.current?.abort();
+      const controller = new AbortController(); answerRequest.current = controller; setAnswerBusy(true); setMicMsg('Thinking about your question…');
+      try {
+        const response = await fetch('/api/report-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...reportData, question: t }), signal: controller.signal, cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || typeof data.summary !== 'string' || !data.summary.trim()) throw new Error(data.message || 'The AI assistant is unavailable. Please try again.');
+        if (!controller.signal.aborted) { setReply({ q: t, a: data.summary }); setMicMsg('Answer ready. Tap the microphone to ask another question.'); say(data.summary); }
+      } catch (error) { if (!controller.signal.aborted) setMicMsg(error instanceof Error ? error.message : 'The AI assistant is unavailable. Please try again.'); }
+      finally { if (answerRequest.current === controller) { answerRequest.current = null; setAnswerBusy(false); } }
+      return;
+    }
     const a = answer(t, report, reports, summary);
     setReply({ q: t, a });
     say(a);
@@ -155,51 +183,85 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
     if (hit) onSelect(hit.code);
   }
 
+  async function generateAiSummary() {
+    const reportData = reportForAi();
+    if (!reportData.results.length) { setAiError('No confirmed, supported report values are available to summarize.'); return; }
+    stop(); stopRecognition(); setAiBusy(true); setAiError('');
+    const controller = new AbortController(); aiRequest.current = controller;
+    try {
+      const response = await fetch('/api/report-summary', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reportData), signal: controller.signal, cache: 'no-store' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'AI summary is unavailable. Please try again.');
+      if (typeof data.summary !== 'string' || !data.summary.trim()) throw new Error('AI summary is unavailable. Please try again.');
+      setAiSummary(data.summary);
+    } catch (error) { if (!controller.signal.aborted) setAiError(error instanceof Error ? error.message : 'AI summary is unavailable. Please try again.'); }
+    finally { if (aiRequest.current === controller) { aiRequest.current = null; setAiBusy(false); } }
+  }
+
+  function stopRecognition(update = true) {
+    recToken.current++;
+    if (recTimer.current !== null) { clearTimeout(recTimer.current); recTimer.current = null; }
+    const rec = recRef.current;
+    recRef.current = null;
+    if (rec) { rec.onresult = null; rec.onend = null; rec.onerror = null; try { rec.stop(); } catch { /* Already stopped. */ } }
+    listeningRef.current = false;
+    if (update) setListening(false);
+  }
+
   function listen() {
     const R = getRec();
     if (!R) return;
-    if (listening) { recRef.current?.stop(); return; } // tap again to cancel
+    if (listeningRef.current) { stopRecognition(); setMicMsg('Listening stopped.'); return; }
     stop(); // never listen while talking: the mic would hear the assistant
-    setMicMsg('Listening… speak now');
+    setMicMsg('Starting microphone…');
+    listeningRef.current = true;
     setListening(true);
-    window.setTimeout(() => {
+    const session = ++recToken.current;
+    recTimer.current = setTimeout(() => {
+      recTimer.current = null;
+      if (session !== recToken.current) return;
       const rec = new R();
       recRef.current = rec;
       rec.lang = navigator.language || 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
-      let handled = false;
+      let heard: string | null = null;
       rec.onresult = (e) => {
-        if (handled) return; handled = true;
-        const t = e.results[0][0].transcript.trim();
-        // ignore an echo of what the assistant just said
-        const echo = lastSaid.current.toLowerCase();
-        if (t.length > 12 && echo.includes(t.toLowerCase().slice(0, 18))) { setMicMsg('That sounded like my own voice. Tap the mic and ask again.'); return; }
-        setMicMsg(`Heard: “${t}”`);
-        setQ(t); ask(t);
+        if (session !== recToken.current || heard !== null) return;
+        const t = e.results[0]?.[0]?.transcript?.trim();
+        if (!t) return;
+        heard = t;
+        setMicMsg('Processing your question…');
+        try { rec.stop(); } catch { /* onend still delivers the result when available. */ }
       };
       rec.onerror = (e) => {
+        if (session !== recToken.current) return;
         const why = (e as { error?: string }).error;
         setMicMsg(why === 'not-allowed' || why === 'service-not-allowed' ? 'Microphone is blocked. Allow it from the icon in the address bar, then try again.'
           : why === 'no-speech' ? 'I didn’t hear anything. Tap the mic and speak.'
           : why === 'audio-capture' ? 'No microphone found.'
           : why === 'network' ? 'The speech service could not be reached. Type your question instead.'
           : why === 'aborted' ? '' : 'Something went wrong with the microphone. Type your question instead.');
-        setListening(false);
+        heard = null; listeningRef.current = false; setListening(false);
       };
-      rec.onend = () => setListening(false);
-      try { rec.start(); } catch { setListening(false); setMicMsg('Could not start the microphone. Type your question instead.'); }
-    }, 450); // let the speaker fall silent first
+      rec.onend = () => {
+        if (session !== recToken.current) return;
+        recToken.current++;
+        recRef.current = null; listeningRef.current = false; setListening(false);
+        if (heard) { const question = heard; setMicMsg(`Heard: “${question}”`); setQ(question); void ask(question); }
+      };
+      try { rec.start(); setMicMsg('Listening… speak now'); } catch { recRef.current = null; listeningRef.current = false; setListening(false); setMicMsg('Could not start the microphone. Type your question instead.'); }
+    }, 300);
   }
 
   // Esc stops speaking; leaving the tab stops too.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') stop(); };
-    const onHide = () => { if (document.hidden) stop(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { stop(); stopRecognition(); } };
+    const onHide = () => { if (document.hidden) { stop(); stopRecognition(); } };
     window.addEventListener('keydown', onKey);
     document.addEventListener('visibilitychange', onHide);
-    return () => { window.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide); recRef.current?.stop(); };
+    return () => { window.removeEventListener('keydown', onKey); document.removeEventListener('visibilitychange', onHide); stopRecognition(false); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const submit = (e: FormEvent) => { e.preventDefault(); ask(q); };
+  const submit = (e: FormEvent) => { e.preventDefault(); void ask(q); };
 
   // entrance
   useGSAP(() => {
@@ -238,10 +300,10 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
         <span className="lx-eyebrow vs-line">Voice assistant</span>
         <h2 id="vs-title" className="vs-line">Your report,<br /><span className="lx-dim">explained out loud.</span></h2>
 
-        <button type="button" className={`vs-orb${playing ? ' is-on' : ''}`} onClick={() => (isSpeaking() ? pause() : play())} disabled={!canSpeak} aria-label={playing ? 'Pause summary' : 'Listen to summary'}>
+        <button type="button" className={`vs-orb${playing ? ' is-on' : ''}`} onClick={() => (isSpeaking() ? stop() : play(0))} disabled={!canSpeak} aria-label={playing ? 'Stop summary' : 'Listen to summary'}>
           <span className="vs-orb-glow" aria-hidden="true" />
           <span className="vs-bars" aria-hidden="true">{Array.from({ length: 7 }, (_, i) => <i key={i} className="vs-bar" />)}</span>
-          <b>{playing ? 'Pause' : idx > 0 ? 'Resume' : 'Listen'}</b>
+          <b>{playing ? 'Stop' : 'Listen'}</b>
         </button>
         <div className="vs-controls vs-line">
           {playing ? <button type="button" className="lx-pill vs-stop" onClick={stop}>■ Stop</button> : <button type="button" className="lx-pill" onClick={() => play(0)}>From start</button>}
@@ -274,9 +336,17 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
 
       <div className="vs-right">
         <div className="vs-transcript" aria-live="polite">
-          {summary.sentences.map((t, i) => (
+          {visibleSentences.map((t, i) => (
             <button key={i} type="button" data-i={i} className={`vs-s${i === idx ? ' is-now' : i < idx ? ' is-done' : ''}`} onClick={() => play(i)}>{t} </button>
           ))}
+        </div>
+
+        <div className="vs-ai-summary vs-line">
+          <p>Optional AI summary: pressing Generate sends confirmed marker values, printed ranges and saved research model scores to OpenAI. Your name, report file, date and profile are not sent. OpenAI may retain data under its API data policy. Research scores are unvalidated; AI output is not a diagnosis.</p>
+          <button type="button" className="lx-btn lx-btn-ghost" disabled={aiBusy} onClick={() => void generateAiSummary()}>{aiBusy ? 'Generating AI summary…' : aiSummary ? 'Generate again with OpenAI' : 'Generate summary with OpenAI'}</button>
+          {aiSummary && <button type="button" className="lx-linkbtn" onClick={() => { stop(); setAiSummary(null); }}>Use local summary</button>}
+          {aiSummary && <p>AI-generated summary. Confirm the values against your report.</p>}
+          {aiError && <p className="lx-err" role="alert">{aiError}</p>}
         </div>
 
         {summary.watch.length > 0 && (
@@ -289,15 +359,17 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
         )}
         {summary.recheck.length > 0 && <p className="vs-recheck vs-line"><span className="vs-k">Ask about rechecking</span>{summary.recheck.join(' · ')}</p>}
 
+        <label className="vs-ai-consent"><input type="checkbox" checked={aiQuestions} onChange={e => { setAiQuestions(e.target.checked); if (!e.target.checked) { answerRequest.current?.abort(); setAnswerBusy(false); } }} /> <span>Use OpenAI for report questions. Each question, confirmed values, printed ranges and saved research scores will be sent to OpenAI. Avoid names or identifying details in your question.</span></label>
         <form className="vs-ask vs-line" onSubmit={submit}>
           {canListen && (
             <button type="button" className={`vs-mic${listening ? ' is-on' : ''}`} onClick={listen} aria-label={listening ? 'Stop listening' : 'Ask with your voice'}>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0M12 19v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
             </button>
           )}
-          <input className="lx-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder={listening ? 'Listening…' : 'Ask: “what about hemoglobin?” or “what should I watch?”'} aria-label="Ask about your report" />
-          <button type="submit" className="lx-btn lx-btn-primary">Ask</button>
+          <input className="lx-input" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)} placeholder={listening ? 'Listening…' : 'Ask: “what about hemoglobin?” or “what should I watch?”'} aria-label="Ask about your report" />
+          <button type="submit" className="lx-btn lx-btn-primary" disabled={answerBusy}>{answerBusy ? 'Thinking…' : 'Ask'}</button>
         </form>
+        {answerBusy && <button type="button" className="lx-linkbtn" onClick={() => { stop(); setMicMsg('Question cancelled.'); }}>Cancel question</button>}
         {micMsg && <p className="vs-mic-msg" role="status">{micMsg}</p>}
         {reply && (
           <div className="vs-reply" key={reply.q}>
@@ -305,7 +377,7 @@ export default function VoiceSummary({ report, reports, onSelect }: Props) {
             <p>{reply.a}</p>
           </div>
         )}
-        <p className="vs-note">Built only from the values on your reports. Not a diagnosis. {canListen ? 'Voice questions use your browser’s speech recognition, which may send audio to its provider (in Chrome, Google).' : ''}</p>
+        <p className="vs-note">Built only from the values on your reports. Not a diagnosis. {canListen ? 'Tap the microphone for each question. Listening stops before the answer. Your browser’s speech recognition may send audio to its provider (in Chrome, Google).' : ''}</p>
       </div>
     </section>
   );

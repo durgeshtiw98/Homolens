@@ -13,6 +13,8 @@ import MarkerCards from '../components/MarkerCards';
 import ResearchResultCard from '../components/ResearchResultCard';
 import ReportModelPanel from '../components/ReportModelPanel';
 import VoiceSummary from "../components/VoiceSummary";
+import ConfirmDialog from '../components/ConfirmDialog';
+import BloodReportSummary from '../components/BloodReportSummary';
 import { buildSummary } from "../lib/report/summary";
 import { useProfile } from "../lib/report/profile";
 import { markerHistory } from '../lib/report/trend';
@@ -43,6 +45,8 @@ export default function ResultsPage() {
   const [originalFile, setOriginalFile] = useState<{ id: string; url: string } | null>(null);
   const [storageError, setStorageError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ kind: 'one'; id: string; date: string } | { kind: 'all' } | null>(null);
+  const [deleteError, setDeleteError] = useState('');
   const closeModels = useCallback(() => setShowModels(false), []);
 
   useEffect(() => { const params = new URLSearchParams(window.location.search); const id = params.get('report'); if (id) setRid(id); setAnalysisUnavailable(params.get('analysis') === 'unavailable'); }, []);
@@ -139,21 +143,15 @@ export default function ResultsPage() {
     }
   }
 
-  async function remove() {
-    if (!report) return;
-    if (confirm(`Delete the report from ${fmtDate(report.date)} from this browser? This cannot be undone.`)) {
-      setDeleting(true); setStorageError('');
-      try { await deleteReport(report.id); setRid(null); }
-      catch { setStorageError('Could not delete the saved report. Please try again.'); }
-      finally { setDeleting(false); }
+  async function confirmDelete() {
+    if (!pendingDelete || deleting) return;
+    setDeleting(true); setStorageError(''); setDeleteError('');
+    try {
+      if (pendingDelete.kind === 'all') await clearReports();
+      else await deleteReport(pendingDelete.id);
+      setRid(null); setPendingDelete(null);
     }
-  }
-
-  async function removeAll() {
-    if (!confirm('Delete every saved report and its original file from this browser? This cannot be undone.')) return;
-    setDeleting(true); setStorageError('');
-    try { await clearReports(); setRid(null); }
-    catch { setStorageError('Could not delete the saved reports. Please try again.'); }
+    catch { setDeleteError('Could not remove the saved report. Please try again.'); }
     finally { setDeleting(false); }
   }
 
@@ -175,9 +173,11 @@ export default function ResultsPage() {
               <h1 className="lx-app-h1" style={{ fontSize: 'clamp(36px,4.4vw,56px)' }}>No results yet.</h1>
               <p>Upload a blood report and this page will explain only what is in it: each marker, its range and how it changes between your reports.</p>
               <Link href="/upload" className="lx-btn lx-btn-primary" style={{ marginTop: 10 }}>Upload a report <span className="lx-btn-ic"><Arrow size={14} /></span></Link>
+              <Link href="/overview" className="lx-btn lx-btn-ghost" style={{ marginTop: 10 }}>Open health overview</Link>
             </div>
           ) : (
             <>
+              <BloodReportSummary report={report} reports={reports} />
               {/* 1 — headline */}
               <section className="db-hero">
                 <span className="lx-eyebrow">My results · {fmtDate(report.date)}</span>
@@ -201,14 +201,15 @@ export default function ResultsPage() {
                     </div>
                   )}
                   <div className="db-actions">
+                    <Link href="/overview" className="lx-btn lx-btn-ghost">Health overview</Link>
                     <details className="db-more">
                       <summary className="lx-btn lx-btn-ghost">More</summary>
                       <div className="db-menu">
                         <span className="db-menu-file">{report.fileName}</span>
                         {originalUrl && <a href={originalUrl} download={report.fileName}>Download original</a>}
                         <button onClick={() => setShowModels(true)}>Run research models</button>
-                        <button className="danger" onClick={() => void remove()} disabled={deleting}>Delete this report</button>
-                        {reports.length > 1 && <button className="danger" onClick={() => void removeAll()} disabled={deleting}>Delete all reports</button>}
+                        <button className="danger" onClick={() => { setDeleteError(''); setPendingDelete({ kind: 'one', id: report.id, date: report.date }); }} disabled={deleting}>Delete this report</button>
+                        {reports.length > 1 && <button className="danger" onClick={() => { setDeleteError(''); setPendingDelete({ kind: 'all' }); }} disabled={deleting}>Delete all reports</button>}
                       </div>
                     </details>
                     <Link href="/upload" className="lx-btn lx-btn-primary">Add report <span className="lx-btn-ic"><Arrow size={14} /></span></Link>
@@ -284,6 +285,7 @@ export default function ResultsPage() {
         </div>
       </main>
       {showModels && report && <ReportModelPanel key={report.id} report={report} close={closeModels}/>}
+      {pendingDelete && <ConfirmDialog title={pendingDelete.kind === 'all' ? 'Remove all reports?' : 'Remove this report?'} description={pendingDelete.kind === 'all' ? 'This removes all saved blood reports, their original files and saved analyses from this browser.' : 'This removes the saved blood report, its original file and saved analysis from this browser.'} detail={pendingDelete.kind === 'one' ? `Report from ${fmtDate(pendingDelete.date)}` : undefined} busy={deleting} error={deleteError} onCancel={() => setPendingDelete(null)} onConfirm={() => void confirmDelete()} />}
     </div>
   );
 }

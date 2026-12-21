@@ -9,6 +9,9 @@ const LINKS = [
   { href: '/', label: 'Home' },
   { href: '/upload', label: 'Upload' },
   { href: '/dashboard', label: 'My results' },
+  { href: '/overview', label: 'Health overview' },
+  { href: '/mri', label: 'MRI research' },
+  { href: '/ct', label: 'CT research' },
 ];
 
 /** The landing page's glass pill nav, for the app pages. */

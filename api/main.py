@@ -27,6 +27,9 @@ class Features(BaseModel):
     """Canonical units: mg/dL, g/dL, fL, pg, 10^6/uL, 10^3/uL, U/L, cm, or %."""
     model_config = ConfigDict(extra='forbid', allow_inf_nan=False)
     bmi: float | None = Field(default=None, gt=0, le=100)
+    systolic_bp: float | None = Field(default=None, gt=0, le=300, description='mmHg')
+    diastolic_bp: float | None = Field(default=None, gt=0, le=300, description='mmHg')
+    diabetes: Literal[0, 1] | None = Field(default=None, description='Self-reported diabetes: 1 yes, 0 no')
     waist: float | None = Field(default=None, gt=0, le=300, description='cm')
     glucose_fasting: float | None = Field(default=None, gt=0, le=2000, description='mg/dL')
     glucose: float | None = Field(default=None, gt=0, le=2000, description='mg/dL')
@@ -115,7 +118,7 @@ def predict(request: PredictionRequest):
     if len(app.state.models) != len(MODEL_NAMES):
         raise HTTPException(status_code=503, detail='Model bundles are not available; train all four models first.')
     features = request.features.model_dump(exclude_none=True)
-    if not any(k not in {'bmi', 'waist'} for k in features):
+    if not any(k not in {'bmi', 'waist', 'systolic_bp', 'diastolic_bp', 'diabetes'} for k in features):
         raise HTTPException(status_code=422, detail='Provide at least one laboratory measurement for this research demonstration.')
     features.update(age=request.age, female=float(request.sex == 'female'))
     if 'creatinine' in features:
@@ -135,6 +138,10 @@ def predict(request: PredictionRequest):
         bundle = app.state.models[name]
         metrics, booster, cal = bundle['metrics'], bundle['booster'], bundle['calibration']
         item = {'model': name, 'test': metrics['suggests']}
+        is_new_kidney = name == 'kidney' and {'systolic_bp', 'diastolic_bp', 'diabetes'} <= set(metrics['features'])
+        if is_new_kidney:
+            missing = [f for f in ('systolic_bp', 'diastolic_bp', 'diabetes', 'bmi', 'hba1c', 'creatinine') if f not in features]
+            item.update(model_version='kidney_experimental_v1', limited=bool(missing), missing_inputs=missing)
         if skip[name] in recent:
             results.append({**item, 'status': 'skipped', 'reason': 'Test or panel already present or reported as recent.'})
             continue

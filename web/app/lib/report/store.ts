@@ -5,7 +5,7 @@ import type { Result } from './parse';
 import { clearReportFiles, deleteReportFile } from './files';
 
 export type ResearchContribution = { feature: string; value: number; log_odds_contribution: number };
-export type ResearchPrediction = { model: string; test: string; status: 'research_prediction' | 'skipped' | 'insufficient_data'; probability?: number; reason?: string; feature_contributions?: ResearchContribution[] };
+export type ResearchPrediction = { model: string; test: string; status: 'research_prediction' | 'skipped' | 'insufficient_data'; probability?: number; reason?: string; feature_contributions?: ResearchContribution[]; model_version?: string; limited?: boolean; missing_inputs?: string[] };
 export type ResearchOutput = { disclaimers: string[]; results: ResearchPrediction[] };
 
 export type StoredReport = {
@@ -13,6 +13,7 @@ export type StoredReport = {
   fileName: string;
   date: string; // YYYY-MM-DD, report collection date
   savedAt: string;
+  parserVersion?: number; // absent on reports saved before the unit-reader fixes
   results: Result[];
   analysis?: { output: ResearchOutput; savedAt: string };
 };

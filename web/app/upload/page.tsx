@@ -145,7 +145,7 @@ export default function UploadPage() {
     setSaving(true); setSaveError('');
     try {
       if (file) { await saveReportFile(id, file); fileSaved = true; }
-      saveReport({ fileName: file?.name ?? 'Entered by hand', date, results: clean }, id);
+      saveReport({ fileName: file?.name ?? 'Entered by hand', date, results: clean, parserVersion: 2 }, id);
       if (Number.isInteger(age) && age > 0 && age <= 120 && (modelSex === "female" || modelSex === "male")) saveProfile({ age, sex: modelSex });
     } catch {
       if (fileSaved) { try { await deleteReportFile(id); } catch { /* The browser may have disabled storage. */ } }

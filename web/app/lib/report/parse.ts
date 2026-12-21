@@ -82,7 +82,7 @@ const normUnit = (u: string) =>
 
 const UNIT_SYNONYMS: Record<string, string> = {
   'cells/ul': '/ul', 'ul': '/ul', '/ul': '/ul',
-  'k/ul': '10^3/ul', 'thou/ul': '10^3/ul', '10^3/ul': '10^3/ul', '10e3/ul': '10^3/ul', '1000/ul': '10^3/ul',
+  'k/ul': '10^3/ul', 'thou/ul': '10^3/ul', '10^3/ul': '10^3/ul', '10e3/ul': '10^3/ul', '1000/ul': '10^3/ul', '1000cells/ul': '10^3/ul', '10^3cells/ul': '10^3/ul',
   'm/ul': 'million/ul', 'mill/ul': 'million/ul', 'million/ul': 'million/ul', 'mil/ul': 'million/ul', '10^6/ul': 'million/ul', '10e6/ul': 'million/ul',
   'iu/l': 'u/l', 'u/l': 'u/l',
   'uiu/ml': 'uiu/ml', 'miu/l': 'miu/l', 'mu/l': 'miu/l', 'miu/ml': 'uiu/ml__wrong',
@@ -90,14 +90,14 @@ const UNIT_SYNONYMS: Record<string, string> = {
 };
 
 // "lakh/cumm" style counts are 100,000 per uL
-const LAKH = /lakh/;
+const LAKH = /^lakhs?\/(?:ul|cumm|cu\.mm|mm3)$/i;
 
 function convert(code: string, value: number, unitRaw: string): { value: number; ok: boolean } {
   const t = BY_CODE[code];
   if (!unitRaw) return { value, ok: false };
   // SI prefixes are case-sensitive: MIU is not mIU and must not be read as milli-IU.
   if (/\bM(?:IU|U|g|mol|eq)\b/.test(unitRaw)) return { value, ok: false };
-  if (LAKH.test(unitRaw.toLowerCase())) return { value: value * 100000, ok: t.canonical_unit === '/uL' };
+  if (LAKH.test(unitRaw.replace(/[µμ]/g, 'u').replace(/\s+/g, ''))) return { value: value * 100000, ok: t.canonical_unit === '/uL' };
   let u = normUnit(unitRaw);
   u = UNIT_SYNONYMS[u] ?? u;
   for (const c of t.conversions) {
@@ -110,7 +110,7 @@ function convert(code: string, value: number, unitRaw: string): { value: number;
   return { value, ok: false };
 }
 
-const UNIT_TOKEN = /^(?:(?:x\s*)?10\s*[\^*e]?\s*[0-9³⁶]+\s*\/\s*[a-zµμ.]+|[a-zµμ%/][a-z0-9µμ%/.^*³⁶²]*(?:\s*\/\s*1\.73\s*m(?:2|²))?)/i;
+const UNIT_TOKEN = /^(?:(?:x\s*)?(?:10\s*[\^*e]?\s*[0-9³⁶]+|1000)\s*(?:cells?\s*)?\/\s*[a-zµμ.]+|[a-zµμ%/][a-z0-9µμ%/.^*³⁶²]*(?:\s*\/\s*1\.73\s*m(?:2|²))?)/i;
 
 // ---------- numbers ----------
 const NUM = String.raw`[-+]?\d+(?:\.\d+)?`;
@@ -135,6 +135,9 @@ export function parseLine(rawLine: string): Result | null {
   rest = rest.replace(/^(?:\s*\([^)]*\)|\s*[:\-,|)\]])+\s*/, '').trim();
   // skip method words often printed before the value
   rest = rest.replace(/^(?:serum|plasma|whole blood|calculated|direct|edta|count|total|level)\b\s*:?\s*/i, '');
+
+  // A censored value such as <0.1 is not an exact numeric measurement.
+  if (/^[<>]/.test(rest)) return null;
 
   const valueMatch = rest.match(new RegExp(`^(?:[<>]=?\\s*)?(${NUM})`));
   if (!valueMatch) return null;
@@ -163,13 +166,14 @@ export function parseLine(rawLine: string): Result | null {
   const test = BY_CODE[hit.code];
   let conv = convert(hit.code, value, unitRaw);
   if (!conv.ok && !unitRaw) {
-    // some reports print the unit after the range: look anywhere in the line
-    outer: for (const c of test.conversions) {
-      for (const cu of c.units) {
-        if (line.toLowerCase().includes(cu.toLowerCase())) {
-          const k = convert(hit.code, value, cu);
-          if (k.ok) { conv = k; unitRaw = cu; break outer; }
-        }
+    // Some reports print a unit after the range. Parse the whole token instead
+    // of matching substrings such as /uL inside "1000 cells/uL".
+    const range = after.match(new RegExp(`^(?:${NUM}\\s*(?:-|to)\\s*${NUM}|(?:<|>|up to|upto)\\s*=?\\s*${NUM})\\s*`, 'i'));
+    if (range) {
+      const trailingUnit = after.slice(range[0].length).match(UNIT_TOKEN)?.[0];
+      if (trailingUnit) {
+        const k = convert(hit.code, value, trailingUnit);
+        if (k.ok) { conv = k; unitRaw = trailingUnit; }
       }
     }
   }

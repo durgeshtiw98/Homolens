@@ -6,8 +6,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 const LINKS = [
   { href: '/', label: 'Home' },
   { href: '/dashboard', label: 'My results' },
+  { href: '/overview', label: 'Health overview' },
   { href: '/upload', label: 'Upload report' },
   { href: '/xray', label: 'X-ray analysis' },
+  { href: '/mri', label: 'MRI research' },
+  { href: '/ct', label: 'CT research' },
   { href: '/#compare', label: 'Compare reports' },
   { href: '/#trends', label: 'Trends' },
 ];
