@@ -7,6 +7,7 @@ import { gsap, useGSAP, MOTION } from '../landing/gsap';
 import { runXray } from './gradio';
 import XrayExplainer from './XrayExplainer';
 import Pulse from '../components/Pulse';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { deleteXray, listXrays, saveXray } from './storage';
 import type { XrayStored } from './storage';
 import '../landing/landing.css';
@@ -49,6 +50,9 @@ export default function XrayPage() {
   const [savedVisualization, setSavedVisualization] = useState<Blob | null>(null);
   const [visualizationObject, setVisualizationObject] = useState<{ blob: Blob; url: string } | null>(null);
   const [storageMessage, setStorageMessage] = useState('');
+  const [pendingDelete, setPendingDelete] = useState<XrayStored | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState('');
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -142,10 +146,13 @@ export default function XrayPage() {
     setResult({ ...row.result, image: null }); setSavedVisualization(row.visualization); setActiveSaved(row.id); setError(''); setBusy(false);
     setStorageMessage(row.visualization ? 'Showing analysis saved in this browser.' : 'Showing saved scores; the visualization was not saved.');
   }
-  async function removeSaved(row: XrayStored) {
-    if (!window.confirm('Delete this saved X-ray analysis and its images from this browser?')) return;
-    try { await deleteXray(row.id); setSaved(previous => previous.filter(item => item.id !== row.id)); if (activeSaved === row.id) clear(); setStorageMessage('Saved analysis removed from this browser.'); }
-    catch { setStorageMessage('Could not remove the saved analysis.'); }
+  async function removeSaved() {
+    const row = pendingDelete;
+    if (!row || removing) return;
+    setRemoving(true); setRemoveError('');
+    try { await deleteXray(row.id); setSaved(previous => previous.filter(item => item.id !== row.id)); if (activeSaved === row.id) clear(); setStorageMessage('Saved analysis removed from this browser.'); setPendingDelete(null); }
+    catch { setRemoveError('Could not remove the saved analysis. Please try again.'); }
+    finally { setRemoving(false); }
   }
   const preview = previewObject?.file === file ? previewObject.url : '';
   const resultImage = (savedVisualization && visualizationObject?.blob === savedVisualization ? visualizationObject.url : '') || result?.image || null;
@@ -166,7 +173,7 @@ export default function XrayPage() {
           <p className="xr-privacy">Images are sent to Hugging Face for processing. Use synthetic or publicly shareable images only.</p>
           <p className="xr-privacy">Completed analyses and their images are saved in this browser until removed. Browser storage may be cleared or unavailable.</p>
           {storageMessage && <p className="xr-storage-message" role="status">{storageMessage}</p>}
-          {saved.length > 0 && <div className="xr-history"><div className="xr-history-heading"><strong>Saved analyses</strong><span>{saved.length} on this device</span></div>{saved.map(row => <div className={`xr-history-row ${activeSaved === row.id ? 'is-active' : ''}`} key={row.id}><button type="button" className="xr-history-open" onClick={() => showSaved(row)} disabled={busy}><strong>{row.fileName}</strong><span>{new Date(row.savedAt).toLocaleString()} · {row.result.classification}</span></button><button type="button" className="xr-history-delete" onClick={() => void removeSaved(row)} disabled={busy} aria-label={`Delete saved analysis ${row.fileName}`}>Remove</button></div>)}</div>}
+          {saved.length > 0 && <div className="xr-history"><div className="xr-history-heading"><strong>Saved analyses</strong><span>{saved.length} on this device</span></div>{saved.map(row => <div className={`xr-history-row ${activeSaved === row.id ? 'is-active' : ''}`} key={row.id}><button type="button" className="xr-history-open" onClick={() => showSaved(row)} disabled={busy}><strong>{row.fileName}</strong><span>{new Date(row.savedAt).toLocaleString()} · {row.result.classification}</span></button><button type="button" className="xr-history-delete" onClick={() => { setRemoveError(''); setPendingDelete(row); }} disabled={busy} aria-label={`Delete saved analysis ${row.fileName}`}>Remove</button></div>)}</div>}
           <div aria-live="polite">{busy && <p className="xr-progress" role="status"><span className="xr-spinner" />{slow ? 'The service may be starting. Please keep this page open.' : 'Uploading and analyzing your image…'}</p>}{error && <p className="xr-error" role="alert">{error}</p>}</div>
         </section>
         <section className="xr-panel xr-result-panel" aria-labelledby="result-title">
@@ -199,5 +206,6 @@ export default function XrayPage() {
       {result && resultImage && <XrayExplainer image={resultImage} classification={result.classification} normal={result.normal} pneumonia={result.pneumonia} />}
       <p className="xr-disclaimer">Research use only. This model has not been independently validated for diagnosis. Discuss medical questions with a qualified clinician.</p>
     </main>
+    {pendingDelete && <ConfirmDialog title="Remove this analysis?" description="This removes the saved X-ray analysis and its images from this browser." detail={pendingDelete.fileName} busy={removing} error={removeError} onCancel={() => setPendingDelete(null)} onConfirm={() => void removeSaved()} />}
   </div>;
 }

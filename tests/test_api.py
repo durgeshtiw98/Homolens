@@ -59,6 +59,27 @@ class PredictionApiTests(unittest.TestCase):
         self.assertEqual(response.json()['status'], 'ready')
         self.assertEqual(len(response.json()['models']), 4)
 
+    def test_candidate_kidney_flags_missing_inputs_and_accepts_explicit_covariates(self):
+        kidney = self.client.app.state.models['kidney']
+        if 'systolic_bp' not in kidney['metrics']['features']:
+            self.skipTest('Experimental kidney model is not installed locally')
+        body = {'age': 45, 'sex': 'female', 'features': {'creatinine': 0.8}}
+        response = self.client.post('/v1/predict', json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        item = next(x for x in response.json()['results'] if x['model'] == 'kidney')
+        self.assertEqual(item['model_version'], 'kidney_experimental_v1')
+        self.assertTrue(item['limited'])
+        self.assertEqual(set(item['missing_inputs']), {'systolic_bp', 'diastolic_bp', 'diabetes', 'bmi', 'hba1c'})
+        body['features'].update(systolic_bp=120, diastolic_bp=80, diabetes=0, bmi=24, hba1c=5.5)
+        response = self.client.post('/v1/predict', json=body)
+        self.assertEqual(response.status_code, 200, response.text)
+        item = next(x for x in response.json()['results'] if x['model'] == 'kidney')
+        self.assertFalse(item['limited'])
+        self.assertEqual(item['missing_inputs'], [])
+        self.assertEqual(item['status'], 'research_prediction')
+        body['features']['diabetes'] = 3
+        self.assertEqual(self.client.post('/v1/predict', json=body).status_code, 422)
+
     def test_frontend_synthetic_report_and_lipid_toggle(self):
         data = json.loads((ROOT / 'web/app/data/sample-report.json').read_text())
         mapping = {'HGB': 'hemoglobin', 'MCV': 'mcv', 'RDW': 'rdw', 'PLT': 'platelets', 'GLU_F': 'glucose_fasting', 'TG': 'triglycerides', 'HDL': 'hdl', 'ALT': 'alt', 'CREA': 'creatinine'}

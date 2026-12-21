@@ -67,3 +67,22 @@ test('unverified units and absent printed ranges cannot become normal results', 
   assert.equal(manualResult('HGB', 11.6).status, 'unknown');
   assert.equal(parseLine('TSH 4 MIU/L 0.5 - 5'), null);
 });
+
+test('analyte-specific conversions use the correct direction and retain BUN as a separate test', () => {
+  const cases = [
+    ['Creatinine 88.4 umol/L', 'CREA', 1],
+    ['Uric acid 59.48 umol/L', 'URIC', 1],
+    ['Cholesterol 5 mmol/L', 'CHOL', 193.35],
+    ['Triglycerides 2 mmol/L', 'TG', 177.14],
+    ['Vitamin B12 73.8 pmol/L', 'B12', 100.027],
+    ['Urine albumin creatinine ratio 1 mg/mmol', 'UACR', 8.84],
+    ['Blood urea nitrogen 10 mg/dL', 'BUN', 10],
+    ['Urea 21.4 mg/dL', 'UREA', 21.4],
+  ];
+  for (const [line, code, expected] of cases) {
+    const parsed = parseLine(line);
+    assert.equal(parsed?.code, code, line);
+    assert.equal(parsed?.sure, true, line);
+    assert.ok(Math.abs(parsed.value - expected) < 0.002, line);
+  }
+});
