@@ -143,28 +143,6 @@ export function buildSummary(report: StoredReport, reports: StoredReport[], prof
   return { sentences: s, watch, recheck, questions };
 }
 
-/** Answer a short spoken or typed question from the same data. */
-export function answer(q: string, report: StoredReport, reports: StoredReport[], summary: Summary): string {
-  const text = q.toLowerCase();
-  const hit = report.results.find((r) => text.includes(r.name.toLowerCase()) || (META[r.code]?.short && text.includes(META[r.code]!.short.toLowerCase())) || text.includes(r.code.toLowerCase()));
-  if (hit) {
-    const h = markerHistory(reports, hit);
-    const about = META[hit.code]?.about ?? '';
-    const where = hit.status === 'in' ? 'inside the normal range' : hit.status === 'low' ? "below the normal range" : hit.status === "high" ? "above the normal range" : 'shown without a range';
-    const trend = h.length >= 2 ? ` Across your last ${h.length} reports it went from ${n(hit, h[0].result.value)} to ${n(hit, h[h.length - 1].result.value)}.` : '';
-    return `${hit.name} is ${v(hit, hit.value)}, ${where}${rangeWords(hit) ? ` of ${rangeWords(hit)}` : ""}. ${about}${trend}`;
-  }
-  if (/watch|worr|care|concern|attention|future|risk/.test(text)) {
-    return summary.watch.length ? `Worth watching: ${summary.watch.map((w) => `${w.name}, ${w.why.toLowerCase()}`).join('; ')}.` : 'Nothing on this report stands out to watch. Everything is inside its range and not near an edge.';
-  }
-  if (/test|recheck|repeat|next|again/.test(text)) {
-    return summary.recheck.length ? `You could ask your doctor about ${list(summary.recheck)}.` : 'Nothing here points to a specific test to repeat. Ask your doctor when your next routine check is due.';
-  }
-  if (/question|doctor|ask/.test(text)) return `You could ask: ${summary.questions.slice(0, 3).join(' ')}`;
-  if (/summar|overview|explain|what.*going on|how am i/.test(text)) return summary.sentences.slice(0, 4).join(' ');
-  return 'I can tell you about any marker on this report, what to watch, or which tests to ask about. Try saying a marker name, like hemoglobin.';
-}
-
 function list(xs: string[]) {
   if (xs.length <= 1) return xs[0] ?? '';
   return `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;

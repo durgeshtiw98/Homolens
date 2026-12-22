@@ -177,7 +177,6 @@ export default function ResultsPage() {
             </div>
           ) : (
             <>
-              <BloodReportSummary report={report} reports={reports} />
               {/* 1 — headline */}
               <section className="db-hero">
                 <span className="lx-eyebrow">My results · {fmtDate(report.date)}</span>
@@ -218,6 +217,8 @@ export default function ResultsPage() {
                 {storageError && <div className="lx-err" role="alert">{storageError}</div>}
                 {analysisUnavailable && !report.analysis && <div className="lx-err lx-auto-model-message" role="status">Your report was saved, but the research models are unavailable right now. <button type="button" className="lx-linkbtn" onClick={() => { setAnalysisUnavailable(false); setShowModels(true); }}>Try again</button></div>}
               </section>
+
+              <BloodReportSummary report={report} reports={reports} hasFile={!!originalUrl} />
 
               {/* voice assistant */}
               <div className="db-reveal"><VoiceSummary report={report} reports={reports} onSelect={setSel} /></div>

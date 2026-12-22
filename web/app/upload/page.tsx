@@ -11,12 +11,12 @@ import { Arrow, Drop } from '../landing/ui';
 import { extractText } from '../lib/report/extract';
 import { BY_CODE, manualResult, parseReport, withStatus, type Result } from '../lib/report/parse';
 import { META } from '../lib/report/meta';
-import { saveReport, saveReportAnalysis } from '../lib/report/store';
+import { loadReports, replaceReport, saveReport, saveReportAnalysis } from '../lib/report/store';
 import { modelInputs } from '../lib/report/model-input';
 import { runAutomaticAnalysis } from '../lib/report/auto-analysis';
 import { saveProfile } from "../lib/report/profile";
 import Pulse from '../components/Pulse';
-import { saveReportFile, deleteReportFile } from '../lib/report/files';
+import { loadReportFile, saveReportFile, deleteReportFile } from '../lib/report/files';
 
 type Phase = 'idle' | 'working' | 'review';
 const STEPS = ['Read file', 'Find markers', 'Check ranges'];
@@ -34,6 +34,8 @@ export default function UploadPage() {
   const router = useRouter();
   const root = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>('idle');
+  const [reread, setReread] = useState<string | null>(null); // saved report being checked again
+  const rereadStarted = useRef(false);
   const [over, setOver] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [stage, setStage] = useState('');
@@ -83,7 +85,21 @@ export default function UploadPage() {
     { scope: root, dependencies: [phase] },
   );
 
-  async function handle(f: File | undefined) {
+  // /upload?reread=<report id>: read the original file that is already saved in this browser
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('reread');
+    if (!id || rereadStarted.current) return;
+    rereadStarted.current = true;
+    void (async () => {
+      const saved = loadReports().find((r) => r.id === id);
+      const blob = saved ? await loadReportFile(id).catch(() => null) : null;
+      if (!saved || !blob) { setError('The original file is not saved in this browser. Upload it here instead.'); return; }
+      setReread(id);
+      await handle(new File([blob], saved.fileName, { type: blob.type }), saved.date);
+    })();
+  }, []);
+
+  async function handle(f: File | undefined, savedDate?: string) {
     if (!f) return;
     if (f.size > 25 * 1024 * 1024) {
       setError('This file is larger than 25 MB. Try a smaller PDF or photo.');
@@ -107,8 +123,8 @@ export default function UploadPage() {
       await new Promise((r) => setTimeout(r, 350));
       setPct(100);
       setRows(results);
-      setDate(found ?? today());
-      setDateFound(!!found);
+      setDate(found ?? savedDate ?? today());
+      setDateFound(!!(found ?? savedDate));
       await new Promise((r) => setTimeout(r, 300));
       setPhase('review');
     } catch (e) {
@@ -141,11 +157,14 @@ export default function UploadPage() {
     const age = Number(modelAge);
     const validModel = Number.isInteger(age) && age >= 18 && age <= 80 && ['female', 'male'].includes(modelSex) && Object.keys(inputs.features).length > 0;
     if (saving || !clean.length || rows.some((r) => !r.sure || (r.low !== null && r.high !== null && r.low > r.high)) || invalidValues.size || !date || date > today() || (autoModel && !validModel)) return;
-    const id = crypto.randomUUID(); let fileSaved = false;
+    const id = reread ?? crypto.randomUUID(); let fileSaved = false;
     setSaving(true); setSaveError('');
     try {
-      if (file) { await saveReportFile(id, file); fileSaved = true; }
-      saveReport({ fileName: file?.name ?? 'Entered by hand', date, results: clean, parserVersion: 2 }, id);
+      if (reread) replaceReport(id, { date, results: clean, parserVersion: 2 });
+      else {
+        if (file) { await saveReportFile(id, file); fileSaved = true; }
+        saveReport({ fileName: file?.name ?? 'Entered by hand', date, results: clean, parserVersion: 2 }, id);
+      }
       if (Number.isInteger(age) && age > 0 && age <= 120 && (modelSex === "female" || modelSex === "male")) saveProfile({ age, sex: modelSex });
     } catch {
       if (fileSaved) { try { await deleteReportFile(id); } catch { /* The browser may have disabled storage. */ } }
@@ -168,6 +187,7 @@ export default function UploadPage() {
   }
 
   function reset() {
+    setReread(null);
     setPhase('idle');
     setRows([]);
     setFile(null);
@@ -269,7 +289,7 @@ export default function UploadPage() {
                   <h2>{rows.length ? `We found ${rows.length} marker${rows.length === 1 ? '' : 's'}.` : 'We could not find any results.'}</h2>
                   <p>
                     {rows.length
-                      ? 'Compare each value with your report and fix anything that looks wrong. The original file and confirmed values will be saved in this browser until removed.'
+                      ? reread ? 'Compare each value with your report and fix anything that looks wrong. Saving updates the report you already have, so there is no second copy.' : 'Compare each value with your report and fix anything that looks wrong. The original file and confirmed values will be saved in this browser until removed.'
                       : 'The file may be a scan with low contrast, or use names we do not know yet. You can add values by hand below.'}
                   </p>
                 </div>
@@ -280,7 +300,7 @@ export default function UploadPage() {
                   </label>
                   <button className="lx-btn lx-btn-ghost" onClick={reset} disabled={saving}>Start over</button>
                   <button className="lx-btn lx-btn-primary" onClick={() => void save()} disabled={!canSave || (autoModel && !validModelInputs) || saving} style={{ opacity: canSave && (!autoModel || validModelInputs) && !saving ? 1 : 0.4 }}>
-                    {saving ? (autoModel ? 'Saving and analyzing…' : 'Saving…') : 'Save and see results'} <span className="lx-btn-ic"><Arrow size={14} /></span>
+                    {saving ? (autoModel ? 'Saving and analyzing…' : 'Saving…') : reread ? 'Update this report' : 'Save and see results'} <span className="lx-btn-ic"><Arrow size={14} /></span>
                   </button>
                 </div>
               </div>

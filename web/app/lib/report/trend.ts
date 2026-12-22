@@ -8,7 +8,10 @@ export function markerHistory(reports: StoredReport[], marker: Result, limit = 5
   return reports.flatMap(report => {
     const result = report.results.find(item => item.code === marker.code && item.unit === marker.unit && item.sure && Number.isFinite(item.value));
     return result ? [{ id: report.id, date: report.date, fileName: report.fileName, result }] : [];
-  }).sort((a,b) => a.date.localeCompare(b.date)).slice(-limit);
+  }).sort((a,b) => a.date.localeCompare(b.date))
+    // The same report saved twice would draw the same point twice: identical values on one date count once.
+    .filter((p, i, all) => all.findIndex(o => o.date === p.date && o.result.value === p.result.value) === i)
+    .slice(-limit);
 }
 
 export function chartDomain(points: TrendPoint[]): { min: number; max: number } {
