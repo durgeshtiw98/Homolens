@@ -42,6 +42,18 @@ export function saveReport(r: Omit<StoredReport, 'id' | 'savedAt'>, id = crypto.
   return full;
 }
 
+/** Update a saved report in place after its original file was read and checked again. */
+export function replaceReport(id: string, next: Pick<StoredReport, 'date' | 'results' | 'parserVersion'>) {
+  const reports = loadReports();
+  const old = reports.find((r) => r.id === id);
+  if (!old) throw new Error('Report not found.');
+  const key = (list: Result[]) => list.map((r) => `${r.code}|${r.value}|${r.unit}`).sort().join();
+  const { analysis, ...rest } = old;
+  // Model scores belong to the exact values they were made from.
+  const same = key(old.results) === key(next.results);
+  write(reports.map((r) => (r.id === id ? { ...rest, ...next, ...(same && analysis ? { analysis } : {}) } : r)));
+}
+
 export async function deleteReport(id: string) {
   await deleteReportFile(id);
   write(loadReports().filter((r) => r.id !== id));

@@ -42,3 +42,8 @@ test('fractional values are not rounded to zero by a marker display preference',
  const {fmtValue}=require('../app/lib/report/store.ts');
  assert.equal(fmtValue(.4,'%',0),'0.4');
 });
+
+test('the same report saved twice draws one point, but a different value on that date is kept', () => {
+ const reports=[report('a','2026-01-01',marker({value:20})),report('b','2026-02-01',marker()),report('c','2026-02-01',marker()),report('d','2026-02-01',marker({value:25}))];
+ assert.deepEqual(markerHistory(reports,marker()).map(p=>p.id),['a','b','d']);
+});
